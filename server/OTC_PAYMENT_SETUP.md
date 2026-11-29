@@ -5,7 +5,7 @@
 1. In tenant Billing, open an unpaid invoice and choose **Over-the-Counter → Generate Payment Reference**. Reopening the invoice returns its existing active reference. The QR encodes only the reference, and the reference screen supports copy and cancellation.
 2. In administrator **Payments → Over-the-Counter Payments**, search by tenant, stall or reference. For a keyboard-input scanner, focus the reference input, scan the QR, then press Enter if the scanner does not send it.
 3. Check the tenant, stall, and invoice. Select **Prepare Cash Payment** before accepting any money. The system checks any saved PayMongo session, expires it where supported, verifies the result, and reserves the invoice for five minutes. An active or unverifiable online transaction blocks cash collection.
-4. Receive the current full amount shown, including fees. Enter what was received and select **Confirm Cash Payment**. If the amount has changed, prepare again and reconcile the cash with the tenant before confirming. If the request times out, select **Refresh Status** and check the invoice before taking any further payment.
+4. Enter the cash the tenant hands over. The cashier sees the current amount payable, cash received, and **Change / Sukli**. Confirm only after receiving enough to cover the balance and giving the displayed change. If the balance has changed, prepare again and review the new amount and change with the tenant. If the request times out, select **Refresh Status** and check the invoice before taking any further payment.
 5. Open the digital receipt from the administrator OTC section or from tenant **Billing → Receipts**. The reference screen checks every 30 seconds in the foreground and also refreshes when the app becomes active. A completed request offers **View Receipt**. The web and Windows apps use the existing print action.
 
 An OTC request starts in `awaiting_cash_payment` while its invoice remains unpaid or overdue. Cancelling the request leaves the invoice open. A verified online settlement cancels any still-active OTC request. Confirmed cash settles the existing invoice as `paid` with method `cash_office` and completes the OTC request in the same transaction. The reference serves as the digital receipt number for these payments. Historical walk-in receipts keep their existing numbers. Invoices linked to an OTC audit record are retained. A tenant deletion that would remove one of those invoices returns a conflict and leaves the lease's stall assignment intact.
@@ -30,8 +30,9 @@ The API uses the existing `/api/v1` prefix and access token. Tenant endpoints re
 | `POST /payments/otc-requests/:reference/prepare-cash` | Verify or expire the online session and open the cash collection window |
 | `POST /payments/otc-requests/:reference/confirm` | Confirm using `expected_amount_cents` and the actual `amount_received` in PHP |
 | `GET /payments/otc-provider-conflicts` | Review late provider payments flagged for reconciliation |
+| `POST /payments/:id/office-payment` | Record walk-in cash using `receipt_number`, `expected_amount_cents`, and the actual `amount_received` in PHP |
 
-Date filters use Manila calendar dates. The full amount must match to the centavo. The QR contains a lookup value, so the API still requires authentication and authorization.
+Date filters use Manila calendar dates. Both cash flows validate the payable amount against the locked invoice and calculate change in integer centavos. For backwards compatibility, an older walk-in client that omits `expected_amount_cents` can record exact cash only. The QR contains a lookup value, so the API still requires authentication and authorization.
 
 ## Read-only database preflight
 
@@ -94,6 +95,33 @@ ROLLBACK;
 
 Expect both tables to have RLS enabled and no `anon` or `authenticated` access. The active-reference unique index and the enabled settlement trigger must be present. The last query should return zero. The Express server’s existing database role must be able to access the new tables. Verify as that same role in staging before enabling the updated frontend. If it is a restricted role, grant only the required table privileges and add policies scoped to that backend role.
 
+## Cash change migration
+
+Apply [20261129_cash_tender_and_change.sql](migrations/20261129_cash_tender_and_change.sql) after the original OTC migration and before deploying the updated backend. Run the full file once in the existing Supabase SQL Editor or use the following from the repository root with `psql` configured for the reviewed database.
+
+```powershell
+psql -X -v ON_ERROR_STOP=1 -f .\server\migrations\20261129_cash_tender_and_change.sql
+```
+
+The migration adds `cash_received_cents` and `change_given_cents` to `payments` for both OTC and walk-in cash. It leaves both fields empty on historical rows because historical receipts do not establish how much cash changed hands. The database constraint enforces that tender minus change equals rental plus late fees. OTC `confirmed_amount_cents`, revenue, and tenant totals continue using the settled invoice amount.
+
+After applying the migration, confirm the constraint is validated and both columns are present.
+
+```sql
+BEGIN READ ONLY;
+SELECT column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema='public' AND table_name='payments'
+  AND column_name IN ('cash_received_cents', 'change_given_cents');
+
+SELECT conname, convalidated
+FROM pg_constraint
+WHERE conrelid='public.payments'::regclass AND conname='payments_cash_tender_and_change_check';
+ROLLBACK;
+```
+
+Expect two nullable `bigint` columns and one validated constraint. In an authorized test environment, verify that tendering ₱500.00 for ₱103.00 shows ₱397.00 in change, and increases invoice collections by ₱103.00. If you roll back the service or clients, retain the columns and recorded cash details.
+
 ## Release order
 
 1. Rehearse the flow in an isolated staging database and simulated payment environment. Run preflight, review a backup or restore point, apply the migration, then run the post-migration checks. In the Supabase SQL Editor, run the full migration file as one script. The equivalent PowerShell command uses an authorized `psql` session and runs from the repository root.
@@ -102,7 +130,7 @@ Expect both tables to have RLS enabled and no `anon` or `authenticated` access. 
    psql -X -v ON_ERROR_STOP=1 -f .\server\migrations\20261128_otc_payment_requests.sql
    ```
 
-2. Apply and verify the reviewed migration on the intended production database **before** releasing the API. Release the reviewed server source to the existing Render service at `https://stall-leasing-server.onrender.com` through your configured source release process. Use the `server` root, build command `npm ci`, and start command `npm start`. In Render, select the reviewed revision for Manual Deploy. Check service logs and the authenticated OTC list before releasing the clients.
+2. Apply and verify the pending migrations in order on the intended production database **before** releasing the API. Release the reviewed server source to the existing Render service at `https://stall-leasing-server.onrender.com` through your configured source release process. Use the `server` root, build command `npm ci`, and start command `npm start`. In Render, select the reviewed revision for Manual Deploy. Check service logs and the authenticated OTC list before releasing the clients.
 3. Publish the web frontend to the existing Netlify site `https://mr99commercial.netlify.app`. Preserve the existing Vite API URL and public Supabase settings. Run these commands from the repository root if your Netlify CLI is already linked to the MR99 site.
 
    ```powershell
@@ -156,6 +184,7 @@ Open the project in a compatible version of Expo Go and use a test tenant. Test 
 - Open the same invoice twice in the Android app and verify the same reference appears. Test copy, QR lookup at the office, manual entry, cancellation, and retry after loss of connectivity.
 - Check a pending reference against the invoice, outstanding amount, receipts, and reports. Verify that it remains outstanding and produces no collected revenue. Verify a cancelled reference cannot be confirmed.
 - Check search by tenant and stall, created-date filter, status, and pagination on the web and installed Windows app. In the payment confirmation dialog, enter a short amount and then change the invoice’s late fee before retrying.
+- In both cash dialogs, try zero change, a decimal amount, insufficient cash, and an excess tender. Check that both receipts show the actual tender, change, and settled total.
 - While an online checkout is active in a test environment, verify reconciliation before taking simulated cash. Check the blocked path for an unresolved provider payment and verify the payment still appears only once after a repeated or simultaneous confirmation.
 - Complete a simulated cash payment. Check the mobile foreground refresh and notification, Billing receipt, Total Amount Paid, outstanding balance, the web and desktop receipt, Print and Save as PDF, and the cash and online report filters.
 - Run the PayMongo test-mode QR Ph and Return to Merchant flow on the installed Android preview APK, and verify the online receipt still lands on the correct invoice. Test a historical walk-in receipt in the ledger.

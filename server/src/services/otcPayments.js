@@ -4,6 +4,7 @@ const Payment = require('../models/Payment');
 const Notification = require('../models/Notification');
 const provider = require('./paymongoService');
 const { todayManila, validDate } = require('./billingCalendar');
+const { invoiceCentavos: cents } = require('./cashAmounts');
 
 const awaiting = 'awaiting_cash_payment';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -17,7 +18,6 @@ const columns = `r.id,r.payment_id,r.reference,r.status,r.displayed_amount_cents
     t.name AS tenant_name,s.stall_number,u.name AS confirmed_by_name`;
 const joins = `FROM otc_payment_requests r JOIN payments p ON p.id=r.payment_id
     JOIN tenants t ON t.id=p.tenant_id LEFT JOIN stalls s ON s.id=p.stall_id LEFT JOIN users u ON u.id=r.confirmed_by`;
-const cents = payment => Math.round((Number(payment.amount) + Number(payment.late_fee || 0)) * 100);
 const withTotal = row => row && ({ ...row, payable_cents: cents(row) });
 const fail = (status, message, code) => { throw Object.assign(new Error(message), { status, code }); };
 
@@ -116,7 +116,7 @@ async function cash(ref, adminId, input, action) {
         }
         await requireSafeCheckout(invoice, false);
         const payment = await Payment.recordOfficePayment(invoice.id, input.amount_received, request.reference, adminId, {
-            otcRequest: true, checkedCheckout: invoice.paymongo_checkout_id
+            otcRequest: true, checkedCheckout: invoice.paymongo_checkout_id, expectedAmountCents: input.expected_amount_cents
         });
         const completed = await details(ref, db);
         if (invoice.owner_id) {

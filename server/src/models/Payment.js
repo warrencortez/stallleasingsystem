@@ -1,4 +1,5 @@
 const { pool } = require('../config/database');
+const { toCentavos, invoiceCentavos } = require('../services/cashAmounts');
 
 class Payment {
     /**
@@ -324,7 +325,7 @@ class Payment {
         return pool.withTransaction(async client => {
             await client.query('SELECT id FROM payments WHERE id = $1 FOR UPDATE', [id]);
             const payment = await Payment.findById(id);
-            const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
+            const fail = (status, message, code) => { throw Object.assign(new Error(message), { status, code }); };
             if (!payment) fail(404, 'Invoice not found.');
             if (payment.status === 'paid') fail(409, 'This invoice is already paid.');
             if (payment.status === 'pending_verification' || (payment.paymongo_checkout_id && payment.paymongo_checkout_id !== options.checkedCheckout)) fail(409, 'Resolve the existing online checkout or submitted payment proof before accepting cash for this invoice.');
@@ -333,8 +334,19 @@ class Payment {
                 const active = await client.query("SELECT 1 FROM otc_payment_requests WHERE payment_id=$1 AND status='awaiting_cash_payment'", [id]);
                 if (active.rows.length) fail(409, 'This invoice has an active reference. Use Over-the-Counter Payments to confirm it.');
             }
-            const total = Math.round((Number(payment.amount) + Number(payment.late_fee || 0)) * 100);
-            if (!['string', 'number'].includes(typeof amount) || !/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(String(amount).trim()) || !Number.isFinite(Number(amount)) || Number(amount) <= 0 || Math.abs(Number(amount)*100 - total) > 0.000001) fail(400, 'Amount received must match the full invoice balance, including late fees.');
+            const total = invoiceCentavos(payment);
+            if (!total) fail(409, 'This invoice has no valid payable balance.');
+            const tender = toCentavos(amount);
+            const expected = options.expectedAmountCents;
+            if (expected !== undefined && (!Number.isSafeInteger(expected) || expected <= 0)) fail(400, 'Enter a valid amount payable.');
+            if (expected !== undefined && expected !== total) {
+                fail(409, 'The invoice amount changed. Review the current balance and confirm again.', 'CASH_AMOUNT_CHANGED');
+            }
+            if (!tender) fail(400, 'Enter a positive cash amount with up to two decimal places.');
+            if (tender < total) fail(400, 'Insufficient cash. The tenant must cover the full amount payable.');
+            if (expected === undefined && tender !== total) {
+                fail(409, 'Reload the latest invoice balance before accepting cash that requires change.', 'CASH_AMOUNT_CHANGED');
+            }
             if (typeof receipt !== 'string' || !receipt.trim() || receipt.trim().length > 100) fail(400, 'Enter the office receipt number (up to 100 characters).');
             receipt = receipt.trim();
             if (!options.otcRequest) {
@@ -343,8 +355,9 @@ class Payment {
                 if (records.some(p => p.payment_method === 'cash_office' && p.status === 'paid' && p.reference_number?.toLowerCase() === receipt.toLowerCase())) fail(409, 'That office receipt number is already recorded.');
             }
             const settled = await pool.query(`UPDATE payments SET status = 'paid', payment_date = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date,
-                payment_method = 'cash_office', reference_number = $1, received_by = $2, updated_at = CURRENT_TIMESTAMP
-                WHERE id = $3 AND status IN ('unpaid','overdue') RETURNING *`, [receipt, adminId, id]);
+                payment_method = 'cash_office', reference_number = $1, received_by = $2, updated_at = CURRENT_TIMESTAMP,
+                cash_received_cents = $3, change_given_cents = $4
+                WHERE id = $5 AND status IN ('unpaid','overdue') RETURNING *`, [receipt, adminId, tender, tender - total, id]);
             if (!settled.rowCount) fail(409, 'This invoice is no longer available for cash settlement.');
             return Payment.findById(id);
         });

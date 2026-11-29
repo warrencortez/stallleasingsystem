@@ -4,11 +4,12 @@ const { createServer } = require('node:http');
 const { tmpdir } = require('node:os');
 const { extname, resolve, sep } = require('node:path');
 
-module.exports = async function testBrowser({ otc, Payment, controller, owner, admin, tenant, invoice, pg }, desktop = false) {
+module.exports = async function testBrowser({ otc, Payment, controller, officeController, owner, admin, tenant, invoice, pg }, desktop = false) {
     const { chromium, _electron } = require(process.env.MR99_OTC_PLAYWRIGHT);
     const origin = desktop ? 'mr99://app' : 'http://mr99-ui.invalid';
     const dist = resolve(desktop ? process.env.MR99_OTC_RENDERER_DIST : process.env.MR99_OTC_WEB_DIST);
     const id = await invoice();
+    const walkInId = await invoice(null, '100.00', '2.50');
     const before = await Payment.getTenantSummary(tenant);
     function request(handler, args) {
         return new Promise((resolve, reject) => {
@@ -36,10 +37,14 @@ module.exports = async function testBrowser({ otc, Payment, controller, owner, a
         }
         if (path === '/payments/otc-requests') return request(controller.list, { query });
         if (path === '/payments/otc-provider-conflicts') return request(controller.conflicts, {});
+        if (path === `/payments/${walkInId}/office-payment`) {
+            return request(officeController.recordOfficePayment, { params: { id: walkInId }, body, userId: admin });
+        }
         const operations = {
             '/auth/me': () => ({ user: { id: admin, role: 'admin', name: 'MR99 cashier' } }),
             '/payments': () => Payment.findAll(),
             ['/payments/' + id]: () => Payment.findById(id),
+            ['/payments/' + walkInId]: () => Payment.findById(walkInId),
             '/payments/stats': () => Payment.getStats(),
             '/payments/analytics': () => Payment.getAnalyticsReport(query.timeframe, Number(query.year)),
             '/payments/billing-status': () => ({}),
@@ -123,19 +128,28 @@ module.exports = async function testBrowser({ otc, Payment, controller, owner, a
         await page.getByRole('dialog', { name: 'Cash Payment Details' }).waitFor();
         await page.getByRole('button', { name: 'Prepare Cash Payment' }).click();
         await page.getByText('Confirm this payment only after receiving the full cash amount from the tenant.').waitFor();
-        await page.getByLabel('Actual amount received').fill('1049');
-        await page.getByRole('button', { name: 'Confirm Cash Payment' }).click();
-        await page.getByRole('alert').filter({ hasText: 'Amount received must match' }).waitFor();
+        const tender = page.getByLabel('Actual amount received');
+        const confirm = page.getByRole('button', { name: 'Confirm Cash Payment' });
+        for (const value of ['', '-1', 'abc', '1049', '1050.001']) {
+            await tender.fill(value);
+            assert.equal(await confirm.isDisabled(), true);
+            if (value === '1049') await page.getByRole('alert').filter({ hasText: 'Insufficient cash' }).waitFor();
+        }
+        await page.getByRole('button', { name: 'Exact Amount' }).click();
+        await page.locator('#otc-amount-summary').getByText('₱0.00', { exact: true }).waitFor();
         await pg.query('UPDATE payments SET late_fee=55 WHERE id=$1', [id]);
         await page.getByLabel('Actual amount received').fill('1050');
         await page.getByRole('button', { name: 'Confirm Cash Payment' }).click();
         await page.getByRole('alert').filter({ hasText: 'invoice amount changed' }).waitFor();
         await page.getByRole('button', { name: 'Prepare Cash Payment' }).click();
         await page.getByText('The amount has changed since the reference was issued.', { exact: false }).waitFor();
-        await page.getByLabel('Actual amount received').fill('1055');
+        await tender.fill('2000.05');
+        await page.locator('#otc-amount-summary').getByText('₱945.05', { exact: true }).waitFor();
         await page.getByRole('button', { name: 'Confirm Cash Payment' }).click();
         await page.getByText('Official Digital Receipt & Verification').waitFor();
         await page.getByText('VERIFIED & SETTLED').waitFor();
+        await page.locator('.otc-receipt-paper').getByText('₱945.05', { exact: true }).waitFor();
+        await page.locator('.otc-receipt-paper').getByText('₱2,000.05', { exact: true }).waitFor();
         await page.getByRole('button', { name: 'Print Official Receipt' }).click();
         assert.equal(await page.evaluate(() => window.fixturePrinted), true);
         await page.emulateMedia({ media: 'print' });
@@ -157,6 +171,24 @@ module.exports = async function testBrowser({ otc, Payment, controller, owner, a
         assert.equal((await request(controller.confirm, {
             params: { reference }, userId: admin, body: { expected_amount_cents: 105500, amount_received: 1055 }
         })).data.data.repeated, true);
+        await page.getByRole('button', { name: 'Close Receipt' }).click();
+        await page.getByRole('button', { name: 'Record Walk-in Payment' }).click();
+        await page.getByLabel('Outstanding invoice').selectOption(walkInId);
+        await page.getByLabel('Office receipt number').fill(`WALK-FIXTURE-${walkInId.slice(0, 8)}`);
+        const walkIn = page.getByRole('dialog', { name: 'Record walk-in payment' });
+        await walkIn.getByRole('button', { name: '₱500.00', exact: true }).click();
+        await pg.query('UPDATE payments SET late_fee=3 WHERE id=$1', [walkInId]);
+        await walkIn.getByRole('button', { name: 'Confirm Cash Received' }).click();
+        await page.locator('#office-amount-summary').getByText('₱103.00', { exact: true }).waitFor();
+        assert.equal(await walkIn.getByRole('button', { name: 'Confirm Cash Received' }).isDisabled(), true);
+        await walkIn.getByRole('button', { name: '₱500.00', exact: true }).click();
+        await page.locator('#office-amount-summary').getByText('₱397.00', { exact: true }).waitFor();
+        await walkIn.getByRole('button', { name: 'Confirm Cash Received' }).click();
+        const receipt = page.locator('.otc-receipt-paper');
+        await receipt.getByText('₱103.00', { exact: true }).waitFor();
+        await receipt.getByText('₱500.00', { exact: true }).waitFor();
+        await receipt.getByText('₱397.00', { exact: true }).waitFor();
+        assert.equal(Number((await Payment.getTenantSummary(tenant)).total_paid) - Number(after.total_paid), 103);
         await page.goto(origin + '/reports');
         await page.getByText('Cash Collections', { exact: true }).waitFor();
         await page.getByLabel('Payment method').selectOption('cash');

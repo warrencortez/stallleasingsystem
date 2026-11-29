@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { paymentAPI } from '../../api/endpoints';
+import CashTender from './CashTender';
+import { cashCentavos } from './cashAmounts';
 
 const money = amount => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(Number(amount || 0));
 const date = (value, showTime = false) => value
@@ -76,7 +78,7 @@ export default function OtcPayments({ onReceipt }) {
 
     function confirm(event) {
         event.preventDefault();
-        if (!prepared) return;
+        if (!prepared || !canConfirm) return;
         run(async () => {
             try {
                 const { data } = await paymentAPI.confirmOtcCash(detail.reference, {
@@ -114,6 +116,8 @@ export default function OtcPayments({ onReceipt }) {
         setQuery({ ...filters, search: searchText, page: 1 });
         if (/^OTC-\d{8}-[a-f\d]{8}$/i.test(searchText)) open(searchText);
     }
+
+    const canConfirm = detail?.payable_cents > 0 && cashCentavos(amount) >= detail.payable_cents;
 
     return (
         <section className="modern-card p-3 p-md-4 mb-4" aria-labelledby="otc-heading">
@@ -198,15 +202,14 @@ export default function OtcPayments({ onReceipt }) {
                                 <p className="alert alert-warning">Confirm this payment only after receiving the full cash amount from the tenant.</p>
                                 {Number(detail.displayed_amount_cents) !== detail.payable_cents && <p className="small">The amount has changed since the reference was issued. Collect the latest full amount shown above.</p>}
                                 <p className="small">Collection window ends {date(detail.cash_hold_until, true)}.</p>
-                                <label htmlFor="otc-amount" className="form-label">Actual amount received (PHP)</label>
-                                <input id="otc-amount" type="number" min="0.01" step="0.01" required className="form-control" value={amount} onChange={e => setAmount(e.target.value)} />
+                                <CashTender id="otc-amount" payable={detail.payable_cents} amount={amount} onChange={setAmount} disabled={busy} />
                             </>}
                         </div>
                         <div className="modal-footer">
                             <button type="button" className="btn btn-outline-secondary" disabled={busy} onClick={() => setDetail(null)}>Close</button>
                             {error && <button type="button" className="btn btn-outline-primary" disabled={busy} onClick={refreshDetail}>Refresh Status</button>}
                             {detail.status === awaiting && !prepared && <button type="button" className="btn btn-primary" disabled={busy} onClick={prepare}>{busy ? 'Checking…' : 'Prepare Cash Payment'}</button>}
-                            {prepared && <button className="btn btn-success" disabled={busy}>{busy ? 'Confirming…' : 'Confirm Cash Payment'}</button>}
+                            {prepared && <button className="btn btn-success" disabled={busy || !canConfirm}>{busy ? 'Confirming…' : 'Confirm Cash Payment'}</button>}
                             {detail.status === 'completed' && <button type="button" className="btn btn-primary" disabled={busy} onClick={viewReceipt}>View Receipt</button>}
                         </div>
                     </form>

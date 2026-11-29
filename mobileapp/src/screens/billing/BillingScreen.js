@@ -585,13 +585,17 @@ const handlePaymongoGatewayCheckout = async () => {
                                 ['Billing period', billingDate(selectedReceipt.billing_period)],
                                 ['Rental amount', peso(selectedReceipt.amount)],
                                 ['Late fee', peso(selectedReceipt.late_fee)],
+                                ['Cash tendered', selectedReceipt.cash_received_cents != null ? peso(Number(selectedReceipt.cash_received_cents) / 100) : null],
+                                ['Change given', selectedReceipt.change_given_cents != null ? peso(Number(selectedReceipt.change_given_cents) / 100) : null],
                                 ['Received by', selectedReceipt.otc?.confirmed_by_name]
                             ].filter(([, value]) => value).map(([label, value]) => <View key={label} style={styles.receiptRow}>
                                 <Text style={styles.receiptLabel}>{label}</Text><Text style={styles.receiptVal}>{value}</Text>
                             </View>)}
                             <View style={[styles.receiptRow, styles.receiptTotalRow]}>
                                 <Text style={styles.receiptTotalLabel}>Amount Paid:</Text>
-                                <Text style={styles.receiptTotalVal}>₱{(Number(selectedReceipt?.amount || 0) + Number(selectedReceipt?.late_fee || 0)).toLocaleString()}</Text>
+                                <Text style={styles.receiptTotalVal}>{selectedReceipt?.payment_method === 'cash_office'
+                                    ? peso(Number(selectedReceipt.amount) + Number(selectedReceipt.late_fee || 0))
+                                    : `₱${(Number(selectedReceipt?.amount || 0) + Number(selectedReceipt?.late_fee || 0)).toLocaleString()}`}</Text>
                             </View>
                         </View>
 

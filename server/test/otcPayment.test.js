@@ -80,6 +80,8 @@ test('OTC migration, API, concurrency, PayMongo races and reporting using dispos
     assert.equal((await pg.query(preflight))[1].rowCount, 0);
     const sql = readFileSync(resolve(__dirname, '../migrations/20261128_otc_payment_requests.sql'), 'utf8');
     await pg.query(sql);
+    const cashMigration = readFileSync(resolve(__dirname, '../migrations/20261129_cash_tender_and_change.sql'), 'utf8');
+    await pg.query(cashMigration);
     const verification = await pg.query(postflight);
     assert.equal(verification[1].rowCount, 2);
     assert.equal(verification[3].rowCount, 1);
@@ -94,10 +96,10 @@ test('OTC migration, API, concurrency, PayMongo races and reporting using dispos
     await pg.query("INSERT INTO users VALUES ($1,'Tenant account'),($2,'MR99 cashier'),($3,'Other cashier')", [owner, admin, secondAdmin]);
     await pg.query("INSERT INTO tenants(id,user_id,name) VALUES ($1,$2,'Isolated Merchant')", [tenant, owner]);
     await pg.query("INSERT INTO stalls(id,stall_number,location) VALUES ($1,'MR99-OTC-01','Test area')", [stall]);
-    async function invoice(checkout = null) {
+    async function invoice(checkout = null, amount = '1000', lateFee = '50') {
         const id = randomUUID();
         await pg.query(`INSERT INTO payments(id,tenant_id,stall_id,amount,late_fee,status,due_date,billing_period,billing_type,paymongo_checkout_id)
-            VALUES ($1,$2,$3,1000,50,'overdue','2026-11-28','2026-11-01','monthly',$4)`, [id, tenant, stall, checkout]);
+            VALUES ($1,$2,$3,$5,$6,'overdue','2026-11-28','2026-11-01','monthly',$4)`, [id, tenant, stall, checkout, amount, lateFee]);
         return id;
     }
     const sessions = new Map();
@@ -119,12 +121,17 @@ test('OTC migration, API, concurrency, PayMongo races and reporting using dispos
             payments: status === 'expired' || status === 'unpaid' ? [] : [{ id: 'pay_' + id, attributes: { status, currency: 'PHP', amount } }]
         }
     });
-    const Payment = load('models/Payment.js', { '../config/database': { pool } });
+    const cashAmounts = require('../src/services/cashAmounts');
+    const Payment = load('models/Payment.js', { '../config/database': { pool }, '../services/cashAmounts': cashAmounts });
     const Notification = load('models/Notification.js', { '../config/database': { pool } });
     const common = { '../config/database': { pool }, '../models/Notification': Notification };
     const otc = load('services/otcPayments.js', { ...common, 'node:crypto': { randomBytes }, '../models/Payment': Payment,
-        './paymongoService': provider, './billingCalendar': require('../src/services/billingCalendar') });
+        './paymongoService': provider, './billingCalendar': require('../src/services/billingCalendar'), './cashAmounts': cashAmounts });
     const settlement = load('services/paymentSettlement.js', { ...common, 'node:crypto': require('node:crypto'), './paymongoService': provider });
+    const officeController = load('controllers/paymentController.js', {
+        '../models/Payment': Payment, '../models/Tenant': {}, '../models/Stall': {},
+        '../models/Notification': Notification, '../services/paymongoService': provider, '../services/uploadStorage': {}
+    });
     const accountTotals = () => Payment.getTenantSummary(tenant);
     const create = id => otc.tenantRequest(id, owner, 'create');
     const detail = ref => otc.details(ref);
@@ -169,6 +176,9 @@ test('OTC migration, API, concurrency, PayMongo races and reporting using dispos
         const { reference } = await create(id);
         await assert.rejects(confirm(reference), { code: 'OTC_HOLD_ENDED' });
         await prepare(reference);
+        await pg.query("UPDATE otc_payment_requests SET cash_hold_until=now()-interval '1 second' WHERE reference=$1", [reference]);
+        await assert.rejects(confirm(reference, '2000'), { code: 'OTC_HOLD_ENDED' });
+        await prepare(reference);
         await assert.rejects(otc.tenantRequest(id, owner, 'cancel', reference), { status: 409 });
         await assert.rejects(confirm(reference, '49'), { status: 400 });
         assert.equal((await detail(reference)).status, 'awaiting_cash_payment');
@@ -185,6 +195,7 @@ test('OTC migration, API, concurrency, PayMongo races and reporting using dispos
         const records = await Promise.all([confirm(reference, '1075', 107500), confirm(reference, '1075', 107500, secondAdmin)]);
         assert.equal(records.filter(result => result.repeated).length, 1);
         assert.ok(records.every(result => result.payment.reference_number === reference));
+        assert.ok(records.every(result => result.payment.cash_received_cents === '107500' && result.payment.change_given_cents === '0'));
         assert.equal((await accountTotals()).total_paid, '1075.00');
         const audit = await detail(reference);
         assert.equal(audit.status, 'completed');
@@ -258,12 +269,52 @@ test('OTC migration, API, concurrency, PayMongo races and reporting using dispos
         } finally { await pg.query('ALTER TABLE notifications DROP CONSTRAINT reject_fixture_notification'); }
     });
 
+    await t.test('cash tender is recorded separately from rent, with exact change and historical compatibility', async () => {
+        const id = await invoice(null, '100.00', '3.00');
+        const { reference } = await create(id);
+        await prepare(reference);
+        for (const invalid of ['', '-500', 'abc', '500.001', '1e3', ['500'], null, '103.00abc', '102.99']) {
+            await assert.rejects(confirm(reference, invalid, 10300), { status: 400 });
+        }
+        await assert.rejects(confirm(reference, '500', 10301), { code: 'OTC_AMOUNT_CHANGED' });
+        const collections = async () => Number((await Payment.getAnalyticsReport('monthly', 2026)).paymentMethods.find(p => p.method === 'cash_office').total_amount);
+        const before = await accountTotals();
+        const reportBefore = await collections();
+        assert.equal((await Payment.findById(id)).cash_received_cents, null);
+        const paid = await otc.cash(reference, admin, { amount_received: '500.00', expected_amount_cents: 10300, change_given_cents: 1 }, 'confirm');
+        assert.equal(paid.payment.cash_received_cents, '50000');
+        assert.equal(paid.payment.change_given_cents, '39700');
+        assert.equal(paid.request.confirmed_amount_cents, '10300');
+        const repeated = await confirm(reference, '1000', 10300);
+        assert.equal(repeated.repeated, true);
+        assert.equal(repeated.payment.change_given_cents, '39700');
+        const after = await accountTotals();
+        assert.equal(Number(after.total_paid) - Number(before.total_paid), 103);
+        assert.equal(Number(before.total_balance) - Number(after.total_balance), 103);
+        assert.equal((await collections()) - reportBefore, 103);
+        await assert.rejects(pg.query('UPDATE payments SET change_given_cents=1 WHERE id=$1', [id]), { code: '23514' });
+        await assert.rejects(pg.query('UPDATE payments SET change_given_cents=NULL WHERE id=$1', [id]), { code: '23514' });
+
+        const walkIn = await invoice(null, '100.10', '3.25');
+        const walkInOptions = { expectedAmountCents: 10335 };
+        await assert.rejects(Payment.recordOfficePayment(walkIn, '500.01', 'WALK-DECIMAL', admin), { code: 'CASH_AMOUNT_CHANGED' });
+        await assert.rejects(Payment.recordOfficePayment(walkIn, '500.01', 'WALK-DECIMAL', admin, { expectedAmountCents: 10330 }), { code: 'CASH_AMOUNT_CHANGED' });
+        const walkInPayment = await Payment.recordOfficePayment(walkIn, '500.01', 'WALK-DECIMAL', admin, walkInOptions);
+        assert.equal(walkInPayment.cash_received_cents, '50001');
+        assert.equal(walkInPayment.change_given_cents, '39666');
+        await assert.rejects(Payment.recordOfficePayment(walkIn, '500.01', 'WALK-DECIMAL', admin, walkInOptions), { status: 409 });
+
+        const historical = await invoice();
+        await pg.query("UPDATE payments SET status='paid',payment_method='cash_office' WHERE id=$1", [historical]);
+        assert.equal((await Payment.findById(historical)).change_given_cents, null);
+    });
+
     await t.test('shared web UI scans a reference, confirms cash, prints a receipt and updates reports', { skip: !process.env.MR99_OTC_WEB_DIST }, async () => {
         const controller = load('controllers/otcPaymentController.js', { qrcode: require('qrcode'), '../services/otcPayments': otc, '../config/database': { pool } });
-        await require('./fixtures/otcBrowser')({ otc, Payment, controller, owner, admin, tenant, invoice, pg });
+        await require('./fixtures/otcBrowser')({ otc, Payment, controller, officeController, owner, admin, tenant, invoice, pg });
     });
     await t.test('Electron workflow confirms cash through its protocol and renders the receipt as PDF', { skip: !process.env.MR99_OTC_ELECTRON }, async () => {
         const controller = load('controllers/otcPaymentController.js', { qrcode: require('qrcode'), '../services/otcPayments': otc, '../config/database': { pool } });
-        await require('./fixtures/otcBrowser')({ otc, Payment, controller, owner, admin, tenant, invoice, pg }, true);
+        await require('./fixtures/otcBrowser')({ otc, Payment, controller, officeController, owner, admin, tenant, invoice, pg }, true);
     });
 });

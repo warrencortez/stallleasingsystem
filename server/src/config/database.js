@@ -481,7 +481,8 @@ const dbQuery = async (text, params = []) => {
                 return {rows:[p],rowCount:1};
             }
             if (sql.includes("payment_method = 'cash_office'")) {
-                Object.assign(p, { status: 'paid', payment_method: 'cash_office', reference_number: params[0], received_by: params[1], payment_date: new Date().toISOString().slice(0,10) });
+                Object.assign(p, { status: 'paid', payment_method: 'cash_office', reference_number: params[0], received_by: params[1],
+                    cash_received_cents: params[2], change_given_cents: params[3], payment_date: new Date().toISOString().slice(0,10) });
                 return { rows: [p], rowCount: 1 };
             }
 

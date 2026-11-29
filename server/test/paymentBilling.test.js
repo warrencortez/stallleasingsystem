@@ -17,7 +17,7 @@ function load(file, dependencies) {
 const { pool } = load('config/database.js', {
     pg: { Pool: class {} }, dotenv: { config() {} }, bcryptjs: { hashSync: () => 'hash' }, crypto: require('node:crypto'), 'node:async_hooks': require('node:async_hooks')
 });
-const Payment = load('models/Payment.js', { '../config/database': { pool } });
+const Payment = load('models/Payment.js', { '../config/database': { pool }, '../services/cashAmounts': require('../src/services/cashAmounts') });
 const Tenant = load('models/Tenant.js', { '../config/database': { pool } });
 const Stall = load('models/Stall.js', { '../config/database': { pool } });
 let tenant, other, stall, invoice;

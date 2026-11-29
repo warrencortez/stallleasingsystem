@@ -503,10 +503,16 @@ const getStallsBillingOverview = async (req, res) => {
 
 const recordOfficePayment = async (req, res) => {
     try {
-        const payment = await Payment.recordOfficePayment(req.params.id, req.body.amount_received, req.body.receipt_number, req.userId);
+        const { amount_received, receipt_number, expected_amount_cents } = req.body || {};
+        const payment = await Payment.recordOfficePayment(req.params.id, amount_received, receipt_number, req.userId, {
+            expectedAmountCents: expected_amount_cents
+        });
         res.json({ success: true, message: 'Office payment recorded.', data: payment });
     } catch (error) {
-        res.status(error.code === '23505' ? 409 : error.status || 500).json({ success: false, message: error.code === '23505' ? 'Receipt number already used.' : error.status ? error.message : 'Could not record office payment.' });
+        res.status(error.code === '23505' ? 409 : error.status || 500).json({
+            success: false, code: error.status ? error.code : undefined,
+            message: error.code === '23505' ? 'Receipt number already used.' : error.status ? error.message : 'Could not record office payment.'
+        });
     }
 };
 

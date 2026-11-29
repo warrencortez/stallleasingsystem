@@ -27,7 +27,8 @@ async function mountBilling({ offline = false, cancel = false, onlineReady = tru
         useEffect: effect => { if (initial) effects.push(effect); }
     };
     let payment = { id: 'invoice', tenant_id: 'lease', amount: 1000, late_fee: 50, due_date: '2026-10-28', status: 'unpaid' };
-    if (cashReceiptId) payment = { ...payment, status: 'paid', payment_method: 'cash_office', reference_number: 'OTC-20261128-ABCDEF12' };
+    if (cashReceiptId) payment = { ...payment, amount: 100, late_fee: 3, status: 'paid', payment_method: 'cash_office',
+        reference_number: 'OTC-20261128-ABCDEF12', cash_received_cents: '50000', change_given_cents: '39700' };
     const api = {
         get: async route => { if (offline && route === '/payments') throw new Error('offline'); return { data: { success: true, data: route === '/payments/online-status' ? {ready:onlineReady,message:onlineReady?'':'Online payments are not available yet. Please pay at the HOA office.'} : route === '/payments' ? [payment] : route === '/payments/invoice' ? payment : [] } }; },
         patch: async (route, body) => { calls.push({ method: 'patch', route, body }); payment = { ...payment, status: 'pending_verification' }; return { data: { success: true, data: payment } }; },
@@ -47,7 +48,7 @@ async function mountBilling({ offline = false, cancel = false, onlineReady = tru
         'expo-web-browser': { openAuthSessionAsync: async () => ({ type: 'dismiss' }) }, '@expo/vector-icons': { Ionicons: 'Icon' },
         '../../context/AuthContext': { useAuth: () => ({ user: { id: 'owner', email: 'owner@example.invalid' } }) },
         '../../config/api': api, '../../styles/theme': { theme }, '../../../assets/mr99-logo.png': 'mr99-logo',
-        './OtcReferenceModal': { __esModule: true, default: 'OtcReferenceModal', billingDate: x => x || '—', peso: x => '₱' + x }
+        './OtcReferenceModal': { __esModule: true, default: 'OtcReferenceModal', billingDate: x => x || '—', peso: x => '₱' + Number(x || 0).toFixed(2) }
     }).default;
     const navigation = { setParams() {} };
     const route = { params: { paymentReturn, cashReceiptId } };
@@ -138,6 +139,9 @@ test('cash notification opens the exact server-confirmed receipt without startin
     const app = await mountBilling({ cashReceiptId: 'invoice' });
     assert.match(app.text(), /PAYMENT SUCCESSFUL/);
     assert.match(app.text(), /Over-the-Counter \/ Cash/);
+    assert.match(app.text(), /Cash tendered ₱500\.00/);
+    assert.match(app.text(), /Change given ₱397\.00/);
+    assert.match(app.text(), /Amount Paid: ₱103\.00/);
     assert.equal(app.calls.length, 0);
 });
 

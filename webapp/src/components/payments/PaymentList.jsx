@@ -4,6 +4,8 @@ import { paymentAPI, tenantAPI, stallAPI } from '../../api/endpoints';
 import { useAuth } from '../../context/AuthContext';
 import ConfirmModal from '../common/ConfirmModal';
 import OtcPayments from './OtcPayments';
+import CashTender from './CashTender';
+import { cashCentavos, cashMoney, invoiceCentavos } from './cashAmounts';
 import mr99Logo from '../../assets/mr99-logo.png';
 import './OtcReceipt.css';
 import {
@@ -157,18 +159,38 @@ const PaymentList = () => {
             setShowOfficeModal(true);
         } catch { toast.error('Unable to load outstanding invoices.'); }
     };
+    const officePayable = invoiceCentavos(officeInvoices.find(invoice => invoice.id === officeForm.invoice_id));
+    const canConfirmOffice = officePayable > 0 && cashCentavos(officeForm.amount_received) >= officePayable;
     const submitOfficePayment = async e => {
         e.preventDefault();
-        if (savingOffice) return;
+        if (savingOffice || !canConfirmOffice) return;
         setSavingOffice(true);
         try {
-            const res = await paymentAPI.recordOfficePayment(officeForm.invoice_id, { amount_received: officeForm.amount_received, receipt_number: officeForm.receipt_number });
+            const res = await paymentAPI.recordOfficePayment(officeForm.invoice_id, {
+                amount_received: officeForm.amount_received,
+                receipt_number: officeForm.receipt_number,
+                expected_amount_cents: officePayable
+            });
             setShowOfficeModal(false);
             setSelectedReceipt(res.data.data);
             setShowReceiptModal(true);
             toast.success('Walk-in cash payment recorded.');
             await loadData(false);
-        } catch (error) { toast.error(error.response?.data?.message || 'Payment could not be recorded.'); }
+        } catch (error) {
+            toast.error(error.response?.data?.message || 'Payment could not be recorded.');
+            if (error.response?.data?.code === 'CASH_AMOUNT_CHANGED') {
+                const id = officeForm.invoice_id;
+                const latest = await paymentAPI.getById(id).then(({ data }) => data.data).catch(() => null);
+                if (['unpaid', 'overdue'].includes(latest?.status)) {
+                    setOfficeInvoices(invoices => invoices.map(invoice => invoice.id === id ? latest : invoice));
+                    setOfficeForm(form => ({ ...form, amount_received: '' }));
+                } else {
+                    setOfficeInvoices(invoices => invoices.filter(invoice => invoice.id !== id));
+                    setOfficeForm(form => ({ ...form, invoice_id: '', amount_received: '' }));
+                    toast.error('Reopen Record Walk-in Payment to reload this invoice.');
+                }
+            }
+        }
         finally { setSavingOffice(false); }
     };
 
@@ -336,21 +358,21 @@ const PaymentList = () => {
                 loadData(false);
             }} />}
             {showOfficeModal && <div className="modal show d-block" role="dialog" aria-label="Record walk-in payment" style={{ backgroundColor: 'rgba(0,0,0,.5)', zIndex: 1060 }}>
-                <div className="modal-dialog modal-dialog-centered"><form className="modal-content" onSubmit={submitOfficePayment}>
+                <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable"><form className="modal-content" onSubmit={submitOfficePayment}>
                     <div className="modal-header"><h5 className="modal-title">Walk-in cash payment</h5><button type="button" className="btn-close" aria-label="Close walk-in payment" disabled={savingOffice} onClick={() => setShowOfficeModal(false)} /></div>
                     <div className="modal-body">
                         <p>Record cash received at the office. Pay the full invoice balance, including any late fee.</p>
                         <label className="form-label" htmlFor="office-invoice">Outstanding invoice</label>
-                        <select id="office-invoice" className="form-select mb-3" required value={officeForm.invoice_id} onChange={e => setOfficeForm({ ...officeForm, invoice_id: e.target.value })}>
+                        <select id="office-invoice" className="form-select mb-3" required disabled={savingOffice} value={officeForm.invoice_id} onChange={e => setOfficeForm({ ...officeForm, invoice_id: e.target.value, amount_received: '' })}>
                             <option value="">Select tenant and bill</option>{officeInvoices.map(p => <option key={p.id} value={p.id}>{p.tenant_name} / {p.stall_number} / {p.description} / PHP {(Number(p.amount) + Number(p.late_fee || 0)).toFixed(2)} ({p.status})</option>)}
                         </select>
-                        <label className="form-label" htmlFor="office-amount">Cash applied to this invoice (PHP)</label>
-                        <input id="office-amount" className="form-control mb-3" type="number" min="0.01" step="0.01" required value={officeForm.amount_received} onChange={e => setOfficeForm({ ...officeForm, amount_received: e.target.value })} />
+                        <CashTender id="office-amount" payable={officePayable} amount={officeForm.amount_received}
+                            onChange={amount_received => setOfficeForm(form => ({ ...form, amount_received }))} disabled={savingOffice} />
                         <label className="form-label" htmlFor="office-receipt">Office receipt number</label>
                         <input id="office-receipt" className="form-control" required maxLength={100} value={officeForm.receipt_number} onChange={e => setOfficeForm({ ...officeForm, receipt_number: e.target.value })} />
                         <p className="small text-muted mt-3">Resolve any existing online checkout or submitted payment proof before accepting cash. Partial payments are not supported.</p>
                     </div>
-                    <div className="modal-footer"><button type="button" className="btn btn-secondary" disabled={savingOffice} onClick={() => setShowOfficeModal(false)}>Cancel</button><button className="btn btn-success" disabled={savingOffice || !officeInvoices.length}>{savingOffice ? 'Recording...' : 'Confirm Cash Received'}</button></div>
+                    <div className="modal-footer"><button type="button" className="btn btn-secondary" disabled={savingOffice} onClick={() => setShowOfficeModal(false)}>Cancel</button><button className="btn btn-success" disabled={savingOffice || !canConfirmOffice}>{savingOffice ? 'Recording...' : 'Confirm Cash Received'}</button></div>
                 </form></div>
             </div>}
             {/* Quick KPI Overview */}
@@ -1020,18 +1042,24 @@ const PaymentList = () => {
                                         </div>
                                         <div className="d-flex justify-content-between mb-1 small text-muted">
                                             <span>Rental Amount:</span>
-                                            <span>₱{Number(selectedReceipt.amount).toLocaleString()}</span>
+                                            <span>{selectedReceipt.payment_method === 'cash_office' ? cashMoney(cashCentavos(selectedReceipt.amount)) : `₱${Number(selectedReceipt.amount).toLocaleString()}`}</span>
                                         </div>
-                                        {Number(selectedReceipt.late_fee || 0) > 0 && (
+                                        {(selectedReceipt.payment_method === 'cash_office' || Number(selectedReceipt.late_fee || 0) > 0) && (
                                             <div className="d-flex justify-content-between mb-1 small text-danger">
                                                 <span>Overdue Penalty Assessment:</span>
-                                                <span>+₱{Number(selectedReceipt.late_fee).toLocaleString()}</span>
+                                                <span>{selectedReceipt.payment_method === 'cash_office' ? cashMoney(cashCentavos(selectedReceipt.late_fee ?? 0)) : `+₱${Number(selectedReceipt.late_fee).toLocaleString()}`}</span>
                                             </div>
                                         )}
                                         <div className="d-flex justify-content-between pt-2 border-top fw-bold fs-5 text-success">
                                             <span>Total Paid Amount:</span>
-                                            <span>₱{(Number(selectedReceipt.amount) + Number(selectedReceipt.late_fee || 0)).toLocaleString()}</span>
+                                            <span>{selectedReceipt.payment_method === 'cash_office' ? cashMoney(invoiceCentavos(selectedReceipt)) : `₱${(Number(selectedReceipt.amount) + Number(selectedReceipt.late_fee || 0)).toLocaleString()}`}</span>
                                         </div>
+                                        {selectedReceipt.payment_method === 'cash_office' && selectedReceipt.cash_received_cents != null && selectedReceipt.change_given_cents != null && (
+                                            <dl className="small mb-0 mt-2">
+                                                <div className="d-flex justify-content-between gap-2"><dt>Cash Tendered</dt><dd className="mb-1">{cashMoney(selectedReceipt.cash_received_cents)}</dd></div>
+                                                <div className="d-flex justify-content-between gap-2"><dt>Change Given</dt><dd className="mb-0">{cashMoney(selectedReceipt.change_given_cents)}</dd></div>
+                                            </dl>
+                                        )}
                                     </div>
 
                                     {selectedReceipt.proof_image && (
