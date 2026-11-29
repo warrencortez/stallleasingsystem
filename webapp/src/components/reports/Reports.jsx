@@ -33,6 +33,11 @@ import {
 import toast from 'react-hot-toast';
 
 const COLORS = ['#10b981', '#3b82f6', '#8b5cf6', '#f59e0b', '#ec4899', '#64748b'];
+const settlementChannel = method => {
+    if (['cash', 'cash_office', 'cod'].includes(method)) return 'cash';
+    if (method?.startsWith('paymongo_') || ['gcash', 'paymaya', 'maya', 'bpi_online', 'unionbank', 'card', 'grab_pay', 'bank_transfer', 'qrph'].includes(method)) return 'online';
+    return 'other';
+};
 
 const CustomTooltip = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
@@ -55,6 +60,7 @@ const Reports = () => {
     const [timeframe, setTimeframe] = useState('monthly'); // 'daily', 'weekly', 'monthly', 'yearly'
     const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
     const [chartType, setChartType] = useState('area'); // 'area', 'bar'
+    const [channel, setChannel] = useState('all');
 
     // Data States
     const [analytics, setAnalytics] = useState(null);
@@ -103,7 +109,15 @@ const Reports = () => {
 
     const summary = analytics?.summary || {};
     const chartData = analytics?.chartData || [];
-    const paymentMethods = analytics?.paymentMethods || [];
+    const methods = (analytics?.paymentMethods || []).map(method => ({
+        ...method,
+        method: method.method === 'cash_office' ? 'Over-the-Counter / Cash' : method.method,
+        total_amount: Number(method.total_amount),
+        channel: settlementChannel(method.method)
+    }));
+    const paymentMethods = methods.filter(method => channel === 'all' || method.channel === channel);
+    const collectionCents = (type) => methods.reduce((total, method) => total +
+        (type === 'all' || type === method.channel ? Math.round(method.total_amount * 100) : 0), 0);
 
     return (
         <div className="container-fluid p-0">
@@ -344,6 +358,18 @@ const Reports = () => {
                         <h5 className="fw-bold text-dark mb-3 d-flex align-items-center gap-2">
                             <FaCreditCard className="text-primary" /> Settlement Channels
                         </h5>
+                        <p className="text-muted small mb-2">All-time settled collections</p>
+                        <dl className="d-flex flex-wrap gap-3 small mb-3">
+                            {[['online', 'Online Collections'], ['cash', 'Cash Collections'], ['all', 'Total Collections']].map(([type, label]) => (
+                                <div key={type}><dt>{label}</dt><dd className="mb-0">₱{(collectionCents(type) / 100).toLocaleString('en-PH', { minimumFractionDigits: 2 })}</dd></div>
+                            ))}
+                        </dl>
+                        <label htmlFor="settlement-channel" className="form-label small">Payment method</label>
+                        <select id="settlement-channel" className="form-select form-select-sm mb-3" value={channel} onChange={event => setChannel(event.target.value)}>
+                            <option value="all">All Payment Methods</option>
+                            <option value="online">Online Payment</option>
+                            <option value="cash">Over-the-Counter / Cash</option>
+                        </select>
                         {paymentMethods.length > 0 ? (
                             <div className="row align-items-center">
                                 <div className="col-6" style={{ height: 180 }}>
@@ -360,7 +386,7 @@ const Reports = () => {
                                                 paddingAngle={4}
                                             >
                                                 {paymentMethods.map((entry, index) => (
-                                                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                                    <Cell key={entry.method} fill={COLORS[index % COLORS.length]} />
                                                 ))}
                                             </Pie>
                                             <Tooltip />
@@ -383,7 +409,7 @@ const Reports = () => {
                             </div>
                         ) : (
                             <div className="text-muted small py-4 text-center">
-                                No settled payments found yet. Settle an invoice to see channel metrics.
+                                No settled payments for the selected method.
                             </div>
                         )}
                     </div>

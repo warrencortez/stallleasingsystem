@@ -1,0 +1,555 @@
+[
+  {
+    "id": "GATE-413F053051F9",
+    "label": "GET /api/v1/auth/me",
+    "ms": 40,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-66EBAC9459F0",
+    "label": "POST /api/v1/auth/logout",
+    "ms": 4,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-377BA13C61C4",
+    "label": "PUT /api/v1/auth/profile",
+    "ms": 3,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-EEDC60224948",
+    "label": "PUT /api/v1/auth/change-password",
+    "ms": 3,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-7C6395DACC29",
+    "label": "GET /api/v1/stalls/stats",
+    "ms": 2,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-960BF422468F",
+    "label": "GET /api/v1/stalls/:id/qrcode",
+    "ms": 2,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-10BFEB08FF9C",
+    "label": "GET /api/v1/stalls/:id/details",
+    "ms": 2,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-B6F1D96D577D",
+    "label": "GET /api/v1/stalls",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-7B55A8F1BC92",
+    "label": "GET /api/v1/stalls/:id",
+    "ms": 2,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-DDF019C45593",
+    "label": "POST /api/v1/stalls",
+    "ms": 2,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-2678EDCB15A4",
+    "label": "PUT /api/v1/stalls/:id",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-3957A2CCBBE4",
+    "label": "PATCH /api/v1/stalls/:id/status",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-E710CCED4B70",
+    "label": "DELETE /api/v1/stalls/:id",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-80453BD2B493",
+    "label": "GET /api/v1/tenants/stats",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-4A86A6A29F7B",
+    "label": "GET /api/v1/tenants/expiring",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-29F652DD9D1A",
+    "label": "GET /api/v1/tenants",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-BAB17E311BEF",
+    "label": "GET /api/v1/tenants/:id",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-483C97B22576",
+    "label": "POST /api/v1/tenants",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-3AD14EACE715",
+    "label": "PUT /api/v1/tenants/:id",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-737F99A038CD",
+    "label": "PATCH /api/v1/tenants/:id/status",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-7ABDFAD010F2",
+    "label": "PATCH /api/v1/tenants/:id/assign-stall",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-937BC2106539",
+    "label": "DELETE /api/v1/tenants/:id",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-241F81A139D1",
+    "label": "GET /api/v1/applications/stats",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-CF137D03A3D9",
+    "label": "GET /api/v1/applications",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-4D946F5C41BC",
+    "label": "GET /api/v1/applications/:id",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-5C16396817AD",
+    "label": "PATCH /api/v1/applications/:id/review",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-25E39F22F7F9",
+    "label": "PATCH /api/v1/applications/:id/cancel",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-C18414562319",
+    "label": "DELETE /api/v1/applications/:id",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-993C4FDB4DB0",
+    "label": "GET /api/v1/payments/online-status",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-4E4412BB02B4",
+    "label": "GET /api/v1/payments/analytics",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-39551B9F5AE2",
+    "label": "GET /api/v1/payments/stalls-overview",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-E39DD12D97DF",
+    "label": "GET /api/v1/payments/stats",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-F416C3594568",
+    "label": "GET /api/v1/payments/overdue",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-824AC7DA2CC7",
+    "label": "GET /api/v1/payments/report",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-DA86C107BC4E",
+    "label": "GET /api/v1/payments/billing-status",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-59FD6BDC7869",
+    "label": "POST /api/v1/payments/generate-bills",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-8D196329C628",
+    "label": "POST /api/v1/payments/apply-late-fees",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-480541E46E63",
+    "label": "GET /api/v1/payments",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-5FAA0774379C",
+    "label": "POST /api/v1/payments/:id/paymongo-checkout",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-A5E9BB85000B",
+    "label": "POST /api/v1/payments/:id/verify-paymongo",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-688F499F2628",
+    "label": "GET /api/v1/payments/tenant/:tenantId",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-DBDC99DB186D",
+    "label": "GET /api/v1/payments/tenant/:tenantId/summary",
+    "ms": 3,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-4E0F65FEE86C",
+    "label": "GET /api/v1/payments/tenant/:tenantId/monthly-summary",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-BED6C7679E7D",
+    "label": "GET /api/v1/payments/:id",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-42415484C3F8",
+    "label": "POST /api/v1/payments",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-D8C424492C20",
+    "label": "PUT /api/v1/payments/:id",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-E15B8C5418F4",
+    "label": "POST /api/v1/payments/:id/office-payment",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-E00B930B7FAB",
+    "label": "PATCH /api/v1/payments/:id/record",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-FCA2B8E9516B",
+    "label": "DELETE /api/v1/payments/:id",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-E9245CA9920E",
+    "label": "GET /api/v1/maintenance/stats",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-FE49E30422EF",
+    "label": "GET /api/v1/maintenance",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-7A6BB0993DB3",
+    "label": "GET /api/v1/maintenance/:id",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-1B949B435480",
+    "label": "POST /api/v1/maintenance",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-12A6FE6EAAE8",
+    "label": "PATCH /api/v1/maintenance/:id/status",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-6E981A1F39A6",
+    "label": "DELETE /api/v1/maintenance/:id",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-321FCF4F877B",
+    "label": "GET /api/v1/announcements",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-41B5E9F96C9F",
+    "label": "GET /api/v1/announcements/:id",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-7EFDE83C6778",
+    "label": "POST /api/v1/announcements",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-CFE22AE4CDE8",
+    "label": "PUT /api/v1/announcements/:id",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-D117B618D92E",
+    "label": "DELETE /api/v1/announcements/:id",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-27CB390CF37D",
+    "label": "GET /api/v1/notifications",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-EFBDD9EAA05E",
+    "label": "PATCH /api/v1/notifications/:id/read",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-5C2D14A2C5C9",
+    "label": "POST /api/v1/notifications/mark-all-read",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-746D2F07CC63",
+    "label": "GET /api/v1/messages/conversations",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-88C6EDDE9B6A",
+    "label": "GET /api/v1/messages/thread/:contactId",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-B4C628F183DF",
+    "label": "POST /api/v1/messages",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-040A2EAFD625",
+    "label": "GET /api/v1/users",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-9A1077DB022B",
+    "label": "PUT /api/v1/users/:id",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-6681FAB51C4E",
+    "label": "DELETE /api/v1/users/:id",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-8EB2DD59B88D",
+    "label": "POST /api/v1/assistant",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-F2DB978009F5",
+    "label": "GET /api/v1/support/inbox",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-4ED97033020E",
+    "label": "GET /api/v1/support/thread",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-332E3C1B2312",
+    "label": "POST /api/v1/support/request-agent",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-E875C9CBC315",
+    "label": "POST /api/v1/support/messages",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-9E55C40C1251",
+    "label": "POST /api/v1/support/resume",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-9DA838F30458",
+    "label": "GET /api/v1/support/threads/:tenantId",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-01E635082FE0",
+    "label": "POST /api/v1/support/threads/:tenantId/claim",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-E95C67772A80",
+    "label": "POST /api/v1/support/threads/:tenantId/resume",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  },
+  {
+    "id": "GATE-51BD6AF5A20A",
+    "label": "POST /api/v1/support/threads/:tenantId/messages",
+    "ms": 1,
+    "http": 401,
+    "status": "PASS"
+  }
+]

@@ -127,12 +127,12 @@ class PayMongoService {
     /**
      * Retrieve checkout session details
      */
-    async retrieveCheckoutSession(checkoutId) {
+    async retrieveCheckoutSession(checkoutId, timeout = 15000) {
         if (!this.secretKey || !checkoutId || checkoutId.startsWith('cs_sim_')) return null;
 
         try {
-            const response = await fetch(`${this.baseUrl}/checkout_sessions/${checkoutId}`, {
-                signal: AbortSignal.timeout(15000),
+            const response = await fetch(`${this.baseUrl}/checkout_sessions/${encodeURIComponent(checkoutId)}`, {
+                signal: AbortSignal.timeout(timeout),
                 method: 'GET',
                 headers: {
                     'Authorization': this.getAuthHeader()
@@ -144,6 +144,16 @@ class PayMongoService {
             console.error('Error fetching PayMongo checkout session:', error.message);
             return null;
         }
+    }
+
+    async expireCheckoutSession(checkoutId) {
+        if (!this.modeAllowed() || !/^cs_[\w-]+$/.test(checkoutId)) return null;
+        try {
+            const response = await fetch(`${this.baseUrl}/checkout_sessions/${encodeURIComponent(checkoutId)}/expire`, {
+                signal: AbortSignal.timeout(3500), method: 'POST', headers: { Authorization: this.getAuthHeader() }
+            });
+            return response.ok ? (await response.json()).data : null;
+        } catch { return null; }
     }
 
 }

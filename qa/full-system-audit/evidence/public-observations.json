@@ -1,0 +1,489 @@
+{
+  "observations": [
+    {
+      "name": "Netlify login route",
+      "http": 200,
+      "ms": 820,
+      "result": "PASS"
+    },
+    {
+      "name": "Render liveness",
+      "http": 200,
+      "ms": 280,
+      "result": "PASS"
+    },
+    {
+      "name": "Render API health and administrator CORS",
+      "http": 200,
+      "ms": 100,
+      "result": "PASS"
+    },
+    {
+      "name": "Render rejects unauthenticated profile request",
+      "http": 401,
+      "ms": 101,
+      "result": "PASS"
+    },
+    {
+      "name": "Payment return fallback page",
+      "http": 200,
+      "ms": 103,
+      "result": "PASS"
+    }
+  ],
+  "db": {
+    "connected": true,
+    "schema": [
+      {
+        "name": "announcements",
+        "rls": true,
+        "anon_select": false,
+        "authenticated_select": false
+      },
+      {
+        "name": "applications",
+        "rls": true,
+        "anon_select": false,
+        "authenticated_select": false
+      },
+      {
+        "name": "auth_rate_limits",
+        "rls": true,
+        "anon_select": false,
+        "authenticated_select": false
+      },
+      {
+        "name": "lease_billing_schedules",
+        "rls": true,
+        "anon_select": false,
+        "authenticated_select": false
+      },
+      {
+        "name": "maintenance_requests",
+        "rls": true,
+        "anon_select": false,
+        "authenticated_select": false
+      },
+      {
+        "name": "messages",
+        "rls": true,
+        "anon_select": false,
+        "authenticated_select": false
+      },
+      {
+        "name": "notifications",
+        "rls": true,
+        "anon_select": false,
+        "authenticated_select": false
+      },
+      {
+        "name": "password_recoveries",
+        "rls": true,
+        "anon_select": false,
+        "authenticated_select": false
+      },
+      {
+        "name": "payments",
+        "rls": true,
+        "anon_select": false,
+        "authenticated_select": false
+      },
+      {
+        "name": "registration_verifications",
+        "rls": true,
+        "anon_select": false,
+        "authenticated_select": false
+      },
+      {
+        "name": "scheduled_job_runs",
+        "rls": true,
+        "anon_select": false,
+        "authenticated_select": false
+      },
+      {
+        "name": "stalls",
+        "rls": true,
+        "anon_select": false,
+        "authenticated_select": false
+      },
+      {
+        "name": "support_conversation_store",
+        "rls": true,
+        "anon_select": false,
+        "authenticated_select": false
+      },
+      {
+        "name": "tenants",
+        "rls": true,
+        "anon_select": false,
+        "authenticated_select": false
+      },
+      {
+        "name": "users",
+        "rls": true,
+        "anon_select": false,
+        "authenticated_select": false
+      }
+    ],
+    "constraints": [
+      {
+        "name": "announcements",
+        "type": "c",
+        "count": 2
+      },
+      {
+        "name": "announcements",
+        "type": "f",
+        "count": 1
+      },
+      {
+        "name": "announcements",
+        "type": "p",
+        "count": 1
+      },
+      {
+        "name": "applications",
+        "type": "c",
+        "count": 1
+      },
+      {
+        "name": "applications",
+        "type": "f",
+        "count": 3
+      },
+      {
+        "name": "applications",
+        "type": "p",
+        "count": 1
+      },
+      {
+        "name": "auth_rate_limits",
+        "type": "p",
+        "count": 1
+      },
+      {
+        "name": "lease_billing_schedules",
+        "type": "c",
+        "count": 2
+      },
+      {
+        "name": "lease_billing_schedules",
+        "type": "f",
+        "count": 2
+      },
+      {
+        "name": "lease_billing_schedules",
+        "type": "p",
+        "count": 1
+      },
+      {
+        "name": "maintenance_requests",
+        "type": "c",
+        "count": 3
+      },
+      {
+        "name": "maintenance_requests",
+        "type": "f",
+        "count": 2
+      },
+      {
+        "name": "maintenance_requests",
+        "type": "p",
+        "count": 1
+      },
+      {
+        "name": "messages",
+        "type": "f",
+        "count": 2
+      },
+      {
+        "name": "messages",
+        "type": "p",
+        "count": 1
+      },
+      {
+        "name": "notifications",
+        "type": "c",
+        "count": 1
+      },
+      {
+        "name": "notifications",
+        "type": "f",
+        "count": 1
+      },
+      {
+        "name": "notifications",
+        "type": "p",
+        "count": 1
+      },
+      {
+        "name": "password_recoveries",
+        "type": "f",
+        "count": 1
+      },
+      {
+        "name": "password_recoveries",
+        "type": "p",
+        "count": 1
+      },
+      {
+        "name": "password_recoveries",
+        "type": "u",
+        "count": 1
+      },
+      {
+        "name": "payments",
+        "type": "c",
+        "count": 2
+      },
+      {
+        "name": "payments",
+        "type": "f",
+        "count": 3
+      },
+      {
+        "name": "payments",
+        "type": "p",
+        "count": 1
+      },
+      {
+        "name": "registration_verifications",
+        "type": "p",
+        "count": 1
+      },
+      {
+        "name": "registration_verifications",
+        "type": "u",
+        "count": 1
+      },
+      {
+        "name": "scheduled_job_runs",
+        "type": "p",
+        "count": 1
+      },
+      {
+        "name": "stalls",
+        "type": "c",
+        "count": 3
+      },
+      {
+        "name": "stalls",
+        "type": "p",
+        "count": 1
+      },
+      {
+        "name": "stalls",
+        "type": "u",
+        "count": 1
+      },
+      {
+        "name": "support_conversation_store",
+        "type": "c",
+        "count": 1
+      },
+      {
+        "name": "support_conversation_store",
+        "type": "p",
+        "count": 1
+      },
+      {
+        "name": "tenants",
+        "type": "c",
+        "count": 1
+      },
+      {
+        "name": "tenants",
+        "type": "f",
+        "count": 2
+      },
+      {
+        "name": "tenants",
+        "type": "p",
+        "count": 1
+      },
+      {
+        "name": "users",
+        "type": "c",
+        "count": 1
+      },
+      {
+        "name": "users",
+        "type": "p",
+        "count": 1
+      },
+      {
+        "name": "users",
+        "type": "u",
+        "count": 2
+      }
+    ],
+    "indexes": [
+      {
+        "name": "announcements",
+        "count": 1
+      },
+      {
+        "name": "applications",
+        "count": 2
+      },
+      {
+        "name": "auth_rate_limits",
+        "count": 1
+      },
+      {
+        "name": "lease_billing_schedules",
+        "count": 2
+      },
+      {
+        "name": "maintenance_requests",
+        "count": 2
+      },
+      {
+        "name": "messages",
+        "count": 2
+      },
+      {
+        "name": "notifications",
+        "count": 2
+      },
+      {
+        "name": "password_recoveries",
+        "count": 3
+      },
+      {
+        "name": "payments",
+        "count": 7
+      },
+      {
+        "name": "registration_verifications",
+        "count": 2
+      },
+      {
+        "name": "scheduled_job_runs",
+        "count": 1
+      },
+      {
+        "name": "stalls",
+        "count": 4
+      },
+      {
+        "name": "support_conversation_store",
+        "count": 1
+      },
+      {
+        "name": "tenants",
+        "count": 4
+      },
+      {
+        "name": "users",
+        "count": 5
+      }
+    ],
+    "columns": [
+      {
+        "table_name": "password_recoveries",
+        "column_name": "attempts",
+        "data_type": "integer",
+        "is_nullable": "NO"
+      },
+      {
+        "table_name": "password_recoveries",
+        "column_name": "auth_version",
+        "data_type": "integer",
+        "is_nullable": "YES"
+      },
+      {
+        "table_name": "password_recoveries",
+        "column_name": "created_at",
+        "data_type": "timestamp with time zone",
+        "is_nullable": "NO"
+      },
+      {
+        "table_name": "password_recoveries",
+        "column_name": "email",
+        "data_type": "text",
+        "is_nullable": "NO"
+      },
+      {
+        "table_name": "password_recoveries",
+        "column_name": "expires_at",
+        "data_type": "timestamp with time zone",
+        "is_nullable": "NO"
+      },
+      {
+        "table_name": "password_recoveries",
+        "column_name": "grant_expires_at",
+        "data_type": "timestamp with time zone",
+        "is_nullable": "YES"
+      },
+      {
+        "table_name": "password_recoveries",
+        "column_name": "grant_hash",
+        "data_type": "text",
+        "is_nullable": "YES"
+      },
+      {
+        "table_name": "password_recoveries",
+        "column_name": "id",
+        "data_type": "uuid",
+        "is_nullable": "NO"
+      },
+      {
+        "table_name": "password_recoveries",
+        "column_name": "resend_at",
+        "data_type": "timestamp with time zone",
+        "is_nullable": "NO"
+      },
+      {
+        "table_name": "password_recoveries",
+        "column_name": "user_id",
+        "data_type": "uuid",
+        "is_nullable": "YES"
+      },
+      {
+        "table_name": "password_recoveries",
+        "column_name": "verified_identity",
+        "data_type": "uuid",
+        "is_nullable": "YES"
+      },
+      {
+        "table_name": "users",
+        "column_name": "auth_version",
+        "data_type": "integer",
+        "is_nullable": "NO"
+      },
+      {
+        "table_name": "users",
+        "column_name": "supabase_user_id",
+        "data_type": "uuid",
+        "is_nullable": "YES"
+      }
+    ],
+    "checks": {
+      "duplicateEmailGroups": {
+        "count": 0,
+        "ms": 37
+      },
+      "duplicatePhoneGroups": {
+        "count": 0,
+        "ms": 39
+      },
+      "paymentsMissingTenant": {
+        "count": 0,
+        "ms": 36
+      },
+      "occupiedWithoutActiveTenant": {
+        "count": 0,
+        "ms": 36
+      },
+      "activeTenantsInAvailableStall": {
+        "count": 0,
+        "ms": 36
+      },
+      "negativeInvoiceValues": {
+        "count": 0,
+        "ms": 37
+      }
+    }
+  }
+}

@@ -3,6 +3,9 @@ import { attachmentURL } from '../../api/axiosConfig';
 import { paymentAPI, tenantAPI, stallAPI } from '../../api/endpoints';
 import { useAuth } from '../../context/AuthContext';
 import ConfirmModal from '../common/ConfirmModal';
+import OtcPayments from './OtcPayments';
+import mr99Logo from '../../assets/mr99-logo.png';
+import './OtcReceipt.css';
 import {
     FaCreditCard,
     FaFileInvoiceDollar,
@@ -56,7 +59,7 @@ const formatPaymentMode = (method) => {
         return { label: 'Bank Transfer (BPI / BDO)', badge: 'bg-info text-dark', icon: <FaUniversity /> };
     }
     if (m.includes('cash')) {
-        return { label: 'Walk-in Cash (Office)', badge: 'bg-secondary text-white', icon: <FaCoins /> };
+        return { label: m === 'cash_office' ? 'Over-the-Counter / Cash' : 'Cash', badge: 'bg-secondary text-white', icon: <FaCoins /> };
     }
 
     return {
@@ -80,6 +83,7 @@ const PaymentList = () => {
     // Modals
     const [loadError, setLoadError] = useState('');
     const [showOfficeModal, setShowOfficeModal] = useState(false);
+    const [showOtcPayments, setShowOtcPayments] = useState(false);
     const [officeInvoices, setOfficeInvoices] = useState([]);
     const [officeForm, setOfficeForm] = useState({ invoice_id: '', amount_received: '', receipt_number: '' });
     const [savingOffice, setSavingOffice] = useState(false);
@@ -186,7 +190,15 @@ const PaymentList = () => {
     };
 
     // Open Receipt Inspection Modal
-    const handleInspectReceipt = (payment) => {
+    const handleInspectReceipt = async (payment) => {
+        if (isAdmin && payment.payment_method === 'cash_office' && payment.reference_number?.startsWith('OTC-')) {
+            try {
+                const { data } = await paymentAPI.getOtcRequest(payment.reference_number);
+                if (data.data?.status === 'completed') payment = { ...payment, otc: data.data };
+            } catch {
+                // The ledger's paid invoice is still available if the extra receipt details fail to load.
+            }
+        }
         setSelectedReceipt(payment);
         setShowReceiptModal(true);
     };
@@ -292,6 +304,7 @@ const PaymentList = () => {
                 <div className="d-flex flex-wrap gap-2">
                     {isAdmin && (
                         <>
+                            <button className="btn btn-outline-primary btn-sm" aria-expanded={showOtcPayments} onClick={() => setShowOtcPayments(open => !open)}><FaCoins /> Over-the-Counter Payments</button>
                             <button className="btn btn-success btn-sm" onClick={openOfficePayment}><FaCoins /> Record Walk-in Payment</button>
                             <button
                                 className="btn btn-outline-warning btn-sm d-flex align-items-center gap-2 fw-semibold"
@@ -317,6 +330,11 @@ const PaymentList = () => {
             </div>
 
             {loadError && <div className="alert alert-warning" role="alert">{loadError} <button className="btn btn-sm btn-outline-dark" onClick={() => loadData(true)}>Retry</button></div>}
+            {isAdmin && showOtcPayments && <OtcPayments onReceipt={payment => {
+                setSelectedReceipt(payment);
+                setShowReceiptModal(true);
+                loadData(false);
+            }} />}
             {showOfficeModal && <div className="modal show d-block" role="dialog" aria-label="Record walk-in payment" style={{ backgroundColor: 'rgba(0,0,0,.5)', zIndex: 1060 }}>
                 <div className="modal-dialog modal-dialog-centered"><form className="modal-content" onSubmit={submitOfficePayment}>
                     <div className="modal-header"><h5 className="modal-title">Walk-in cash payment</h5><button type="button" className="btn-close" aria-label="Close walk-in payment" disabled={savingOffice} onClick={() => setShowOfficeModal(false)} /></div>
@@ -928,15 +946,18 @@ const PaymentList = () => {
                             </div>
 
                             <div className="modal-body p-4 bg-white">
-                                <div className="border border-secondary border-opacity-25 rounded-4 p-4 bg-light shadow-sm mb-3">
+                                <div className={`border border-secondary border-opacity-25 rounded-4 p-4 bg-light shadow-sm mb-3 ${selectedReceipt.payment_method === 'cash_office' ? 'otc-receipt-paper' : ''}`}>
                                     <div className="text-center border-bottom pb-3 mb-3">
-                                        <h5 className="fw-bold text-dark mb-0">LEASEHUB COMMERCIAL CENTER</h5>
+                                        {selectedReceipt.payment_method === 'cash_office' && <img src={mr99Logo} width="64" height="64" className="object-fit-contain mb-2" alt="MR99" />}
+                                        <h5 className="fw-bold text-dark mb-0">{selectedReceipt.payment_method === 'cash_office' ? 'MR99 COMMERCIAL STALL LEASING' : 'LEASEHUB COMMERCIAL CENTER'}</h5>
                                         <small className="text-muted">Official Payment Receipt & Proof of Settlement</small>
                                         <div className="mt-2">
                                             <span className={`badge ${
                                                 selectedReceipt.status === 'paid' ? 'bg-success' : 'bg-warning text-dark'
                                             } text-uppercase px-3 py-1 fw-bold`}>
-                                                {selectedReceipt.status === 'paid' ? 'VERIFIED & SETTLED' : selectedReceipt.status}
+                                                {selectedReceipt.status === 'paid'
+                                                    ? (selectedReceipt.payment_method === 'cash_office' ? 'PAID · VERIFIED & SETTLED' : 'VERIFIED & SETTLED')
+                                                    : selectedReceipt.status}
                                             </span>
                                         </div>
                                     </div>
@@ -951,11 +972,22 @@ const PaymentList = () => {
                                         <div className="col-6 text-end">
                                             <span className="text-muted d-block">Settlement Timestamp:</span>
                                             <strong className="font-monospace text-dark">
-                                                {selectedReceipt.payment_date
+                                                {selectedReceipt.otc?.confirmed_at
+                                                    ? new Date(selectedReceipt.otc.confirmed_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })
+                                                    : selectedReceipt.payment_date
                                                     ? new Date(selectedReceipt.payment_date).toLocaleDateString()
                                                     : 'Not yet recorded'}
                                             </strong>
                                         </div>
+                                        {selectedReceipt.otc && [
+                                            ['Receipt number', selectedReceipt.reference_number],
+                                            ['OTC payment reference', selectedReceipt.otc.reference],
+                                            ['Billing period', selectedReceipt.billing_period && new Date(selectedReceipt.billing_period).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila' })],
+                                            ['Received by', selectedReceipt.otc.confirmed_by_name]
+                                        ].map(([label, value]) => <div className="col-6 mt-2" key={label}>
+                                            <span className="text-muted d-block">{label}</span>
+                                            <strong className="text-break">{value || '—'}</strong>
+                                        </div>)}
 
                                         <div className="col-6 mt-2">
                                             <span className="text-muted d-block">Commercial Stall:</span>

@@ -1,0 +1,11 @@
+{
+  "status": "PASS",
+  "startupMs": 4614,
+  "app": {
+    "protocol": "mr99:",
+    "nodeAvailable": false,
+    "logo": 1254
+  },
+  "auth": 401,
+  "detail": "Headless launch from the packaged Windows executable. No installer or account used."
+}

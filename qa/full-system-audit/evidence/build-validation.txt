@@ -1,0 +1,10 @@
+Web production build: npm.cmd run build -- --outDir <temporary directory>. Exit 0. Vite processed 743 modules, emitted a PNG favicon and the built React assets, and warned about the main JavaScript chunk size.
+Fixture browser build: same production build with a reserved .invalid API origin. Chrome intercepted that origin and forwarded only to the isolated localhost Express fixture. No browser requests were sent to production.
+Web lint: npm.cmd run lint -- --format json --output-file <temporary file>. Exit 1. Sanitized counts in web-lint.json.
+Android export: node node_modules/expo/bin/cli export --platform android --max-workers 1 --output-dir <temporary directory>. Exit 0. About 3.4 MB Hermes bytecode. Current bundle contains the Reset Your Password label.
+Expo Android manifest: node node_modules/expo/bin/cli config --type introspect --json. Exit 0. Public settings in expo-config.json. No EAS build initiated.
+Expo dependency check: node node_modules/expo/bin/cli install --check with EXPO_OFFLINE=1 and CI=1. Reported dependencies up to date and cautioned offline validation is unreliable.
+Node architecture diagram extraction: node test_diagrams.js. Exit 0. Eight diagram definitions found.
+Backend npm dependency listing: npm.cmd --prefix server ls --depth=0. Exit 0. Installed top-level dependencies resolved.
+Desktop: inspected already-generated installer and existing x64 packaged app, then launched the unpacked product headlessly. No installer rebuilt, no shortcut or uninstall operations executed.
+Android tooling: adb absent from PATH and the standard local SDK location, emulator command and standard AVD directory absent.

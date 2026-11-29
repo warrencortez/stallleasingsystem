@@ -13,13 +13,27 @@ function confirmedPayment(invoice, session) {
         p.attributes.amount === expected && p.attributes.currency === 'PHP') || null;
 }
 
-async function settleInvoice(id, checkoutId) {
+async function settleInvoice(id, checkoutId, verifiedSession) {
     // Verify using the provider API, never a redirect or client-supplied reference.
-    const session = await provider.retrieveCheckoutSession(checkoutId);
+    const session = verifiedSession || await provider.retrieveCheckoutSession(checkoutId);
     if (!session) throw Object.assign(new Error('Payment provider verification unavailable. Please retry.'), {status:503});
     return pool.withTransaction(async client => {
         const invoice = (await client.query('SELECT * FROM payments WHERE id = $1 FOR UPDATE', [id])).rows[0];
         if (!invoice) throw Object.assign(new Error('Invoice not found.'), {status:404});
+        if (invoice.status === 'paid' && invoice.payment_method === 'cash_office') {
+            const attributes = session.attributes;
+            if (session.id === checkoutId && attributes?.metadata?.invoice_id === id && provider.modeAllowed() &&
+                attributes.livemode === provider.secretKey.startsWith('sk_live_')) {
+                for (const paid of attributes.payments || []) {
+                    const { status, amount, currency } = paid.attributes || {};
+                    if (paid.id && status === 'paid' && currency === 'PHP' && Number.isSafeInteger(amount) && amount > 0) {
+                        await client.query(`INSERT INTO otc_provider_conflicts(provider_payment_id,payment_id,checkout_id,provider_amount_cents,currency)
+                            VALUES($1,$2,$3,$4,$5) ON CONFLICT(provider_payment_id) DO NOTHING`, [paid.id,id,checkoutId,amount,currency]);
+                    }
+                }
+            }
+            return invoice;
+        }
         if (invoice.paymongo_checkout_id !== checkoutId) throw Object.assign(new Error('Checkout session does not match this invoice.'), {status:409});
         if (invoice.status === 'paid') return invoice;
         const paid = confirmedPayment(invoice, session);
@@ -54,6 +68,15 @@ async function webhook(req,res) {
         if (typeof sessionId !== 'string') return res.sendStatus(400);
         const invoices = (await pool.query('SELECT id FROM payments WHERE paymongo_checkout_id=$1',[sessionId])).rows;
         for (const invoice of invoices) await settleInvoice(invoice.id, sessionId);
+        if (!invoices.length) {
+            const session = await provider.retrieveCheckoutSession(sessionId);
+            if (!session) return res.sendStatus(503);
+            const invoiceId = session.attributes?.metadata?.invoice_id;
+            if (typeof invoiceId === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(invoiceId)) {
+                const alreadyCash = (await pool.query("SELECT id FROM payments WHERE id=$1 AND status='paid' AND payment_method='cash_office'", [invoiceId])).rows[0];
+                if (alreadyCash) await settleInvoice(invoiceId, sessionId, session);
+            }
+        }
         return res.sendStatus(200);
     } catch(error) {
         console.error('[PayMongo webhook]',error.message);

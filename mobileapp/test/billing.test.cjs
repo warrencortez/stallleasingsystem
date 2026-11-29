@@ -18,7 +18,7 @@ function compile(file, mocks) {
 }
 const theme = compile('styles/theme.js', {}).theme;
 const flush = () => new Promise(resolve => setImmediate(resolve));
-async function mountBilling({ offline = false, cancel = false, onlineReady = true, paymentReturn = null } = {}) {
+async function mountBilling({ offline = false, cancel = false, onlineReady = true, paymentReturn = null, cashReceiptId, otcError = false } = {}) {
     const state = [], effects = [], calls = [], alerts = [];
     let cursor = 0, initial = true;
     const React = { createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat(Infinity) }),
@@ -27,10 +27,15 @@ async function mountBilling({ offline = false, cancel = false, onlineReady = tru
         useEffect: effect => { if (initial) effects.push(effect); }
     };
     let payment = { id: 'invoice', tenant_id: 'lease', amount: 1000, late_fee: 50, due_date: '2026-10-28', status: 'unpaid' };
+    if (cashReceiptId) payment = { ...payment, status: 'paid', payment_method: 'cash_office', reference_number: 'OTC-20261128-ABCDEF12' };
     const api = {
-        get: async route => { if (offline && route === '/payments') throw new Error('offline'); return { data: { success: true, data: route === '/payments/online-status' ? {ready:onlineReady,message:onlineReady?'':'Online payments are not available yet. Please pay at the HOA office.'} : route === '/payments' ? [payment] : [] } }; },
+        get: async route => { if (offline && route === '/payments') throw new Error('offline'); return { data: { success: true, data: route === '/payments/online-status' ? {ready:onlineReady,message:onlineReady?'':'Online payments are not available yet. Please pay at the HOA office.'} : route === '/payments' ? [payment] : route === '/payments/invoice' ? payment : [] } }; },
         patch: async (route, body) => { calls.push({ method: 'patch', route, body }); payment = { ...payment, status: 'pending_verification' }; return { data: { success: true, data: payment } }; },
         post: async (route, body) => { calls.push({ method: 'post', route, body });
+            if (route.endsWith('/otc-request')) {
+                if (otcError) throw new Error('offline');
+                return { data: { data: { payment_id: 'invoice', reference: 'OTC-20261128-abcdef12', status: 'awaiting_cash_payment' } } };
+            }
             if (route.endsWith('/paymongo-checkout')) return { data: { success: true, data: { checkoutUrl: 'https://checkout.example.invalid', checkoutId: 'cs_owned' } } };
             if (cancel) throw { response: { data: { message: 'Payment is not confirmed.' } } };
             payment = { ...payment, status: 'paid' }; return { data: { success: true, data: payment } };
@@ -41,10 +46,11 @@ async function mountBilling({ offline = false, cancel = false, onlineReady = tru
     const Screen = compile('screens/billing/BillingScreen.js', { react: React, 'react-native': native,
         'expo-web-browser': { openAuthSessionAsync: async () => ({ type: 'dismiss' }) }, '@expo/vector-icons': { Ionicons: 'Icon' },
         '../../context/AuthContext': { useAuth: () => ({ user: { id: 'owner', email: 'owner@example.invalid' } }) },
-        '../../config/api': api, '../../styles/theme': { theme }
+        '../../config/api': api, '../../styles/theme': { theme }, '../../../assets/mr99-logo.png': 'mr99-logo',
+        './OtcReferenceModal': { __esModule: true, default: 'OtcReferenceModal', billingDate: x => x || '—', peso: x => '₱' + x }
     }).default;
     const navigation = { setParams() {} };
-    const route = { params: paymentReturn ? { paymentReturn } : {} };
+    const route = { params: { paymentReturn, cashReceiptId } };
     const render = () => { cursor = 0; const tree = Screen({ navigation, route }); initial = false; return tree; };
     let tree = render(); effects.forEach(fn => fn()); await flush(); tree = render();
     const nodes = value => {
@@ -57,6 +63,7 @@ async function mountBilling({ offline = false, cancel = false, onlineReady = tru
     const findButton = label => nodes(tree).find(n => n.type === 'TouchableOpacity' && text(n).includes(label));
     return {
         calls, alerts,
+        reference: () => nodes(tree).find(n => n.type === 'OtcReferenceModal')?.props.initial,
         text: () => nodes(tree).filter(n => n.type === 'Text').map(text).join(' '),
         press: async label => { const button = findButton(label); assert.ok(button, 'Button exists: ' + label); await button.props.onPress(); await flush(); tree = render(); },
         enterReference: value => { const input = nodes(tree).find(n => n.type === 'TextInput'); assert.ok(input); input.props.onChangeText(value); tree = render(); }
@@ -66,14 +73,14 @@ test('checkout explains online and office options without asking for a reference
     const app=await mountBilling();
     assert.match(app.text(),/1,050/);
     await app.press('Pay Rent');
-    assert.match(app.text(),/Pay with QR Ph/);
-    assert.match(app.text(),/Visit the HOA office/);
+    assert.match(app.text(),/Proceed to Online Payment/);
+    assert.match(app.text(),/Generate Payment Reference/);
     assert.doesNotMatch(app.text(),/Receipt \/ Bank Reference No.|Submit for Verification/);
     assert.equal(app.calls.length,0);
 });
 test('closing unpaid checkout only asks the server to verify; no manual paid write', async () => {
     const app = await mountBilling({ cancel: true });
-    await app.press('Pay Rent'); await app.press('Pay with QR Ph');
+    await app.press('Pay Rent'); await app.press('Proceed to Online Payment');
     assert.equal(app.calls.filter(c => c.method === 'patch').length, 0);
     assert.equal(app.calls[1].body.checkout_id, 'cs_owned');
     assert.match(app.text(), /Receipts \(0\)/);
@@ -81,7 +88,7 @@ test('closing unpaid checkout only asks the server to verify; no manual paid wri
 });
 test('server-confirmed checkout moves invoice into receipts', async () => {
     const app = await mountBilling();
-    await app.press('Pay Rent'); await app.press('Pay with QR Ph');
+    await app.press('Pay Rent'); await app.press('Proceed to Online Payment');
     assert.match(app.text(), /Receipts \(1\)/);
     assert.match(app.text(), /PAYMENT SUCCESSFUL/);
 });
@@ -100,13 +107,91 @@ test('unconfigured online payments show office instructions and cannot start che
     const app=await mountBilling({onlineReady:false});
     await app.press('Pay Rent');
     assert.match(app.text(),/Online payments are not available yet/);
-    await app.press('Pay with QR Ph');
+    await app.press('Proceed to Online Payment');
     assert.equal(app.calls.length,0);
 });
 test('network failure shows retry instead of a false all-caught-up state', async () => {
     const app = await mountBilling({ offline: true });
     assert.match(app.text(), /Unable to load your bills/);
     assert.doesNotMatch(app.text(), /All Caught Up/);
+});
+
+test('cash selection uses the selected invoice and displays a pending reference without creating a receipt', async () => {
+    const app = await mountBilling();
+    await app.press('Pay Rent');
+    await app.press('Generate Payment Reference');
+    assert.equal(app.calls[0].route, '/payments/invoice/otc-request');
+    assert.equal(app.reference().status, 'awaiting_cash_payment');
+    assert.match(app.text(), /Receipts \(0\)/);
+});
+
+test('cash request network failure leaves both payment options available', async () => {
+    const app = await mountBilling({ otcError: true });
+    await app.press('Pay Rent');
+    await app.press('Generate Payment Reference');
+    assert.equal(app.reference(), undefined);
+    assert.match(app.text(), /Proceed to Online Payment/);
+    assert.equal(app.alerts.at(-1)[0], 'Cash Payment');
+});
+
+test('cash notification opens the exact server-confirmed receipt without starting online verification', async () => {
+    const app = await mountBilling({ cashReceiptId: 'invoice' });
+    assert.match(app.text(), /PAYMENT SUCCESSFUL/);
+    assert.match(app.text(), /Over-the-Counter \/ Cash/);
+    assert.equal(app.calls.length, 0);
+});
+
+test('OTC reference copies only the reference, cancels by reference and reveals a receipt after foreground refresh', async () => {
+    const reference = 'OTC-20261128-ABCDEF12';
+    const pending = { reference, payment_id: 'invoice', status: 'awaiting_cash_payment', invoice_status: 'unpaid', payable_cents: 105000, qr: 'data:image/png;base64,fixture' };
+    let cursor = 0, first = true, foreground, onCancel, copied, seenReceipt, unsubscribed = false;
+    const state = [], effects = [], calls = [];
+    const React = {
+        createElement: (type, props, ...children) => ({ type, props: props || {}, children: children.flat(Infinity) }),
+        Fragment: 'Fragment',
+        useState: value => { const i = cursor++; if (!(i in state)) state[i] = value; return [state[i], next => { state[i] = next; }]; },
+        useRef: value => { const i = cursor++; return state[i] ||= { current: value }; },
+        useEffect: fn => { if (first) effects.push(fn); }
+    };
+    const native = Object.fromEntries(['ActivityIndicator', 'Image', 'Modal', 'Pressable', 'SafeAreaView', 'ScrollView', 'Text', 'View'].map(name => [name, name]));
+    Object.assign(native, {
+        StyleSheet: { create: x => x },
+        Alert: { alert: (_title, _message, options) => { onCancel = options[1].onPress; } },
+        AppState: { currentState: 'active', addEventListener: (_event, fn) => { foreground = fn; return { remove: () => { unsubscribed = true; } }; } }
+    });
+    const Modal = compile('screens/billing/OtcReferenceModal.js', {
+        react: React, 'react-native': native, 'expo-clipboard': { setStringAsync: async value => { copied = value; } },
+        '../../../assets/mr99-logo.png': 'mr99-logo', '../../styles/theme': { theme },
+        '../../config/api': {
+            post: async (url, body) => { calls.push({ url, reference: body.reference }); return { data: { data: { ...pending, status: 'cancelled' } } }; },
+            get: async () => ({ data: { data: { ...pending, status: 'completed', invoice_status: 'paid' } } })
+        }
+    }).default;
+    const render = () => { cursor = 0; return Modal({ initial: pending, onReceipt: value => { seenReceipt = value; } }); };
+    const find = (node, label) => {
+        if (node?.type === 'Pressable' && node.children[0]?.children.includes(label)) return node;
+        for (const child of node?.children || []) {
+            const hit = find(child, label);
+            if (hit) return hit;
+        }
+    };
+    let tree = render();
+    first = false;
+    const cleanup = effects[0]();
+    assert.equal(find(tree, 'View Receipt'), undefined);
+    await find(tree, 'Copy Reference Number').props.onPress();
+    assert.equal(copied, reference);
+    find(tree, 'Cancel Payment Request').props.onPress();
+    await onCancel();
+    assert.deepEqual(calls, [{ url: '/payments/invoice/otc-request/cancel', reference }]);
+    assert.equal(find(render(), 'Cancel Payment Request'), undefined);
+    state[0] = pending;
+    foreground('active');
+    await flush();
+    await find(render(), 'View Receipt').props.onPress();
+    assert.equal(seenReceipt.invoice_status, 'paid');
+    cleanup();
+    assert.equal(unsubscribed, true);
 });
 
 test('stored mobile sessions recover from malformed JSON and reject staff accounts', async () => {

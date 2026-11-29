@@ -1,0 +1,6 @@
+exit=0 elapsedMs=9379
+PASS existing password login issues the current session version and both middleware paths reject revoked sessions (84.1076 ms)
+PASS recovery email uses the recovery template API and verifies only recovery OTPs (3.2176 ms)
+PASS password recovery transaction only changes the eligible tenant and consumes the grant (3888.5747 ms)
+PASS contact validation rejects missing name and malformed Philippine numbers (1.3991 ms)
+PASS verification uses transactional storage, expires, limits guesses and cannot be replayed (5206.0794 ms)

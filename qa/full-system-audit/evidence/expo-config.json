@@ -1,0 +1,9 @@
+{
+    "previewBuildType":  "apk",
+    "exported":  "true",
+    "launchMode":  "singleTask",
+    "hasLeasehubFilter":  true,
+    "previewEnvironment":  "preview",
+    "package":  "com.leasehub.tenant",
+    "scheme":  "leasehub"
+}

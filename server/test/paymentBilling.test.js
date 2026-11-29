@@ -52,9 +52,13 @@ test('invoice routes deny unlinked and foreign accounts before upload or checkou
     const router = Object.fromEntries(['use', 'get', 'post', 'put', 'patch', 'delete'].map(method => [method, (...args) => routes.push({ method, args })]));
     load('routes/v1/paymentRoutes.js', {
         express: { Router: () => router }, '../../controllers/paymentController': controller,
-        '../../middleware/auth': { authenticate() {}, authorize: () => () => {} },
+        '../../middleware/auth': { authenticate() {}, authorize: (...roles) => roles },
+        '../../controllers/otcPaymentController': {},
+        '../../middleware/rateLimiter': { authRateLimiter() {} },
         '../../middleware/upload': { single: () => () => {} }, '../../models/Tenant': Tenant, '../../models/Payment': Payment
     });
+    assert.ok(routes.filter(({ args }) => typeof args[0] === 'string' && args[0].startsWith('/otc')).every(({ args }) => args[1][0] === 'admin'));
+    assert.ok(routes.filter(({ args }) => typeof args[0] === 'string' && args[0].startsWith('/:id/otc')).every(({ args }) => args[1][0] === 'tenant'));
     for (const route of routes.filter(r => ['/:id', '/:id/record', '/:id/paymongo-checkout', '/:id/verify-paymongo'].includes(r.args[0]) && ['get', 'patch', 'post'].includes(r.method))) {
         for (const userId of ['unlinked', 'other', 'owner']) {
             const res = response(); let proceeded = false;

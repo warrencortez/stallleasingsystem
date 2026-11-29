@@ -24,6 +24,8 @@ const { authenticate, authorize } = require('../../middleware/auth');
 const upload = require('../../middleware/upload');
 const Tenant = require('../../models/Tenant');
 const Payment = require('../../models/Payment');
+const otc = require('../../controllers/otcPaymentController');
+const { authRateLimiter } = require('../../middleware/rateLimiter');
 
 // Check the invoice's lease owner before reads, checkout, or receipt uploads.
 const requirePaymentOwner = async (req, res, next) => {
@@ -41,6 +43,14 @@ const requirePaymentOwner = async (req, res, next) => {
 // ALL ROUTES REQUIRE AUTHENTICATION
 // ==================================================
 router.use(authenticate);
+router.get('/otc-requests', authorize('admin'), otc.list);
+router.get('/otc-provider-conflicts', authorize('admin'), otc.conflicts);
+router.get('/otc-requests/:reference', authorize('admin'), otc.details);
+router.post('/otc-requests/:reference/prepare-cash', authorize('admin'), otc.prepare);
+router.post('/otc-requests/:reference/confirm', authorize('admin'), otc.confirm);
+router.get('/:id/otc-request', authorize('tenant'), otc.read);
+router.post('/:id/otc-request', authorize('tenant'), authRateLimiter, otc.create);
+router.post('/:id/otc-request/cancel', authorize('tenant'), authRateLimiter, otc.cancel);
 router.get('/online-status', (req,res) => {
     const provider=require('../../services/paymongoService');
     try { provider.assertReady();res.json({success:true,data:{ready:true,testMode:!provider.secretKey.startsWith('sk_live_')}}); }

@@ -10,10 +10,14 @@ export function supabase() {
     return client;
 }
 export async function startGoogleLogin() {
-    const { error } = await supabase().auth.signInWithOAuth({ provider: 'google', options: {
-        redirectTo: `${window.location.origin}/auth/callback`, queryParams: { prompt: 'select_account' }
+    const desktop = import.meta.env.VITE_DESKTOP_MODE === 'true' ? window.mr99Desktop : null;
+    const auth = supabase().auth;
+    const redirectTo = desktop ? await desktop.prepareGoogleSignIn() : `${window.location.origin}/auth/callback`;
+    const { data, error } = await auth.signInWithOAuth({ provider: 'google', options: {
+        redirectTo, skipBrowserRedirect: Boolean(desktop), queryParams: { prompt: 'select_account' }
     } });
     if (error) throw error;
+    if (desktop) await desktop.openGoogleSignIn(data.url);
 }
 let callbackPromise;
 export function finishGoogleLogin() {
@@ -21,9 +25,10 @@ export function finishGoogleLogin() {
     if (!callbackPromise) callbackPromise = (async () => {
         const params = new URLSearchParams(window.location.search);
         const code = params.get('code');
+        const flowId = params.get('sb_flow_id');
         window.history.replaceState({}, '', '/auth/callback');
         if (params.has('error') || !code) throw new Error('Google sign-in was cancelled or expired. Please try again.');
-        const { data, error } = await supabase().auth.exchangeCodeForSession(code);
+        const { data, error } = await supabase().auth.exchangeCodeForSession(code, flowId ? { flowId } : undefined);
         if (error || !data.session?.access_token) throw new Error('Google sign-in expired. Please try again.');
         return data.session.access_token;
     })();

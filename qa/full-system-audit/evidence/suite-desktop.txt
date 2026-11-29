@@ -1,0 +1,4 @@
+exit=0 elapsedMs=252
+PASS desktop origin and proxy paths reject foreign origins and encoded traversal (1.5857 ms)
+PASS packaged startup enforces CSP and the proxy preserves headers and payloads (33.709 ms)
+PASS Google loopback accepts only the validated system-browser request and exact nonce once (53.5437 ms)

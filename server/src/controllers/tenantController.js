@@ -1,5 +1,6 @@
 const Tenant = require('../models/Tenant');
 const Stall = require('../models/Stall');
+const { pool } = require('../config/database');
 
 /**
  * Get all tenants
@@ -253,12 +254,11 @@ const deleteTenant = async (req, res) => {
             });
         }
 
-        // Free up their stall if assigned
-        if (tenant.stall_id) {
-            await Stall.updateStatus(tenant.stall_id, 'available');
-        }
-
-        const deleted = await Tenant.delete(id);
+        const deleted = await pool.withTransaction(async () => {
+            const removed = await Tenant.delete(id);
+            if (removed && tenant.stall_id) await Stall.updateStatus(tenant.stall_id, 'available');
+            return removed;
+        });
         if (!deleted) {
             return res.status(400).json({
                 success: false,
@@ -271,6 +271,7 @@ const deleteTenant = async (req, res) => {
             message: 'Tenant deleted successfully! ✅'
         });
     } catch (error) {
+        if (['23503', '23001'].includes(error.code)) return res.status(409).json({ success: false, message: 'This tenant has related records and cannot be deleted.' });
         console.error('Delete tenant error:', error);
         res.status(500).json({
             success: false,

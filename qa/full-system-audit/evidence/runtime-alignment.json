@@ -1,0 +1,8 @@
+{
+  "mobileUsesExpectedRender": true,
+  "desktopUsesExpectedRender": true,
+  "desktopReferencesExpectedNetlify": true,
+  "localSupabaseProjectMatches": true,
+  "localPublishableKeyMatches": true,
+  "webLocalEnvPresent": false
+}

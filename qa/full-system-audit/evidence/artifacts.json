@@ -1,0 +1,37 @@
+{
+  "installer": {
+    "size": 155891622,
+    "sha256": "1365deeb45b3c678c11068c01b695204aacc49e39d7660c1c5a4d0b37113727c",
+    "payloadMatches": true,
+    "isX64": true,
+    "sourceMatch": true,
+    "rendererMatch": true,
+    "hasEnvFile": false
+  },
+  "launch": {
+    "status": "NOT TESTED",
+    "detail": "Process started but installed UI was not verified."
+  },
+  "apk": {
+    "size": 83974827,
+    "sha256": "041450021e8c6d94f5bdf1f0a1c2321317b6288dda6bc1bea3b637a237a20395",
+    "manifest": true,
+    "classes": true,
+    "bundle": true,
+    "containsRecoveryScreenLabel": false
+  },
+  "secretScan": {
+    "desktopArchive": {
+      "checked": 4,
+      "matchingKeyNames": []
+    },
+    "androidBundle": {
+      "checked": 4,
+      "matchingKeyNames": []
+    },
+    "webBundle": {
+      "checked": 4,
+      "matchingKeyNames": []
+    }
+  }
+}

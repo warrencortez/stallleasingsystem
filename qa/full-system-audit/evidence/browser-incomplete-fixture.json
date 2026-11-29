@@ -1,0 +1,195 @@
+[
+  {
+    "id": "QA-API-COUNTS",
+    "name": "Stall statistics match independent listing counts",
+    "method": "API integration test",
+    "status": "PASS",
+    "ms": 7
+  },
+  {
+    "id": "QA-API-ANNOUNCE",
+    "name": "Admin publishes an announcement visible to a tenant API client",
+    "method": "API integration test",
+    "status": "PASS",
+    "ms": 5
+  },
+  {
+    "id": "QA-CROSS-LEASE",
+    "name": "Tenant application approval creates a tenant lease and occupies the shared stall",
+    "method": "API integration test",
+    "status": "FAIL",
+    "ms": 4,
+    "detail": "ERR_ASSERTION",
+    "assertion": "Expected values to be strictly equal:"
+  },
+  {
+    "id": "QA-CROSS-MAINT",
+    "name": "Tenant maintenance request reaches admin and updated status reaches tenant read",
+    "method": "API integration test",
+    "status": "FAIL",
+    "ms": 4,
+    "detail": "ERR_ASSERTION",
+    "assertion": "Expected values to be strictly equal:"
+  },
+  {
+    "id": "QA-WEB-PROTECTED",
+    "name": "Unauthenticated dashboard redirects to login",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 302
+  },
+  {
+    "id": "QA-WEB-LOGO",
+    "name": "Production login logo and favicon resolve, and empty fields reject submission",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 199
+  },
+  {
+    "id": "QA-WEB-BADCREDS",
+    "name": "Invalid credentials keep the browser on login without a session",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 205
+  },
+  {
+    "id": "QA-WEB-LOGIN",
+    "name": "Valid fixture credentials open the dashboard",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 209
+  },
+  {
+    "id": "QA-WEB-R-DASHBOARD",
+    "name": "Admin page renders /dashboard",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 174
+  },
+  {
+    "id": "QA-WEB-R-STALLS",
+    "name": "Admin page renders /stalls",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 145
+  },
+  {
+    "id": "QA-WEB-R-STALLS-NEW",
+    "name": "Admin page renders /stalls/new",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 153
+  },
+  {
+    "id": "QA-WEB-R-TENANTS",
+    "name": "Admin page renders /tenants",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 154
+  },
+  {
+    "id": "QA-WEB-R-APPLICATIONS",
+    "name": "Admin page renders /applications",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 154
+  },
+  {
+    "id": "QA-WEB-R-PAYMENTS",
+    "name": "Admin page renders /payments",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 157
+  },
+  {
+    "id": "QA-WEB-R-PAYMENTS-STATS",
+    "name": "Admin page renders /payments/stats",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 155
+  },
+  {
+    "id": "QA-WEB-R-MAINTENANCE",
+    "name": "Admin page renders /maintenance",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 141
+  },
+  {
+    "id": "QA-WEB-R-ANNOUNCEMENTS",
+    "name": "Admin page renders /announcements",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 143
+  },
+  {
+    "id": "QA-WEB-R-REPORTS",
+    "name": "Admin page renders /reports",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 154
+  },
+  {
+    "id": "QA-WEB-R-USERS",
+    "name": "Admin page renders /users",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 156
+  },
+  {
+    "id": "QA-WEB-R-CONVERSATIONS",
+    "name": "Admin page renders /conversations",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 154
+  },
+  {
+    "id": "QA-WEB-R-ACCOUNT",
+    "name": "Admin page renders /account",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 140
+  },
+  {
+    "id": "QA-WEB-W768",
+    "name": "Admin header and sidebar drawer fit at 768px",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 627
+  },
+  {
+    "id": "QA-WEB-W375",
+    "name": "Admin header and sidebar drawer fit at 375px",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 639
+  },
+  {
+    "id": "QA-WEB-SESSION",
+    "name": "Reload restores the stored administrator session",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 150
+  },
+  {
+    "id": "QA-WEB-LOGOUT",
+    "name": "Logout returns to login and clears the token",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 28
+  },
+  {
+    "id": "QA-WEB-TENANT-REJECT",
+    "name": "Valid tenant credentials never open the administrator portal",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 203
+  },
+  {
+    "id": "QA-WEB-EXCEPTIONS",
+    "name": "No uncaught exceptions during the scripted browser visit",
+    "method": "Browser end-to-end test",
+    "status": "PASS",
+    "ms": 0
+  }
+]

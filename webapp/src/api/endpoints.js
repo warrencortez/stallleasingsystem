@@ -73,6 +73,11 @@ export const paymentAPI = {
         return api.patch(`/payments/${id}/record`, formDataOrData);
     },
     recordOfficePayment: (id, data) => api.post(`/payments/${id}/office-payment`, data),
+    getOtcRequests: (params, signal) => api.get('/payments/otc-requests', { params, signal }),
+    getOtcRequest: (reference) => api.get(`/payments/otc-requests/${encodeURIComponent(reference)}`),
+    prepareOtcCash: (reference) => api.post(`/payments/otc-requests/${encodeURIComponent(reference)}/prepare-cash`),
+    confirmOtcCash: (reference, data) => api.post(`/payments/otc-requests/${encodeURIComponent(reference)}/confirm`, data),
+    getOtcConflicts: () => api.get('/payments/otc-provider-conflicts'),
     createPaymongoCheckout: (id) => api.post(`/payments/${id}/paymongo-checkout`),
     verifyPaymongo: (id, data) => api.post(`/payments/${id}/verify-paymongo`, data),
     getStats: () => api.get('/payments/stats'),

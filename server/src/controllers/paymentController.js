@@ -213,6 +213,9 @@ const createPaymongoCheckout = async (req, res) => {
             const locked=(await client.query('SELECT * FROM payments WHERE id = $1 FOR UPDATE',[req.params.id])).rows[0];
             if(!locked) throw Object.assign(new Error('Invoice not found.'),{status:404});
             if(locked.status==='paid' || locked.status==='pending_verification') throw Object.assign(new Error('This bill is already paid or awaiting verification.'),{status:409});
+            const cashHold = await client.query(`SELECT id FROM otc_payment_requests WHERE payment_id=$1
+                AND status='awaiting_cash_payment' AND cash_hold_until>clock_timestamp()`, [locked.id]);
+            if (cashHold.rows.length) throw Object.assign(new Error('The office is preparing cash collection for this invoice. Please wait or contact MR99.'), { status:409 });
             if(locked.paymongo_checkout_id) {
                 const session=await payMongoService.retrieveCheckoutSession(locked.paymongo_checkout_id);
                 if(!session) throw Object.assign(new Error('Unable to check existing checkout. Please retry.'),{status:503});
@@ -444,6 +447,7 @@ const deletePayment = async (req, res) => {
             message: 'Payment record deleted successfully.'
         });
     } catch (error) {
+        if (['23503', '23001'].includes(error.code)) return res.status(409).json({ success: false, message: 'This invoice has related records and cannot be deleted.' });
         console.error('Delete payment error:', error);
         res.status(500).json({
             success: false,

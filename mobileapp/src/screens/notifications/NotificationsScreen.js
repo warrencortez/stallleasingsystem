@@ -93,7 +93,9 @@ const NotificationsScreen = ({ navigation }) => {
             } else if (notif.type?.includes('stall')) {
                 navigation.navigate('Main', { screen: 'Stalls' });
             } else if (notif.type?.includes('payment') || notif.type?.includes('rent') || notif.type?.includes('bill') || notif.type === 'rent_due') {
-                navigation.navigate('Main', { screen: 'Billing' });
+                const receiptId = notif.type === 'payment_success' &&
+                    notif.link?.match(/^\/payments\?payment_id=([a-f0-9-]{36})$/i)?.[1];
+                navigation.navigate('Main', { screen: 'Billing', ...(receiptId && { params: { cashReceiptId: receiptId } }) });
             } else if (notif.type?.includes('application')) {
                 navigation.navigate('Main', { screen: 'Stalls' });
             }

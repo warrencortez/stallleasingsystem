@@ -320,24 +320,32 @@ class Payment {
         });
     }
 
-    static async recordOfficePayment(id, amount, receipt, adminId) {
+    static async recordOfficePayment(id, amount, receipt, adminId, options = {}) {
         return pool.withTransaction(async client => {
             await client.query('SELECT id FROM payments WHERE id = $1 FOR UPDATE', [id]);
             const payment = await Payment.findById(id);
             const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
             if (!payment) fail(404, 'Invoice not found.');
             if (payment.status === 'paid') fail(409, 'This invoice is already paid.');
-            if (payment.status === 'pending_verification' || payment.paymongo_checkout_id) fail(409, 'Resolve the existing online checkout or submitted payment proof before accepting cash for this invoice.');
+            if (payment.status === 'pending_verification' || (payment.paymongo_checkout_id && payment.paymongo_checkout_id !== options.checkedCheckout)) fail(409, 'Resolve the existing online checkout or submitted payment proof before accepting cash for this invoice.');
             if (!['unpaid','overdue'].includes(payment.status)) fail(409, 'This invoice is not eligible for a full cash settlement.');
+            if (!options.otcRequest) {
+                const active = await client.query("SELECT 1 FROM otc_payment_requests WHERE payment_id=$1 AND status='awaiting_cash_payment'", [id]);
+                if (active.rows.length) fail(409, 'This invoice has an active reference. Use Over-the-Counter Payments to confirm it.');
+            }
             const total = Math.round((Number(payment.amount) + Number(payment.late_fee || 0)) * 100);
-            if (!Number.isFinite(Number(amount)) || Number(amount) <= 0 || Math.abs(Number(amount)*100 - total) > 0.000001) fail(400, 'Amount received must match the full invoice balance, including late fees.');
+            if (!['string', 'number'].includes(typeof amount) || !/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(String(amount).trim()) || !Number.isFinite(Number(amount)) || Number(amount) <= 0 || Math.abs(Number(amount)*100 - total) > 0.000001) fail(400, 'Amount received must match the full invoice balance, including late fees.');
             if (typeof receipt !== 'string' || !receipt.trim() || receipt.trim().length > 100) fail(400, 'Enter the office receipt number (up to 100 characters).');
             receipt = receipt.trim();
-            const records = await Payment.findAll();
-            if (records.some(p => p.payment_method === 'cash_office' && p.status === 'paid' && p.reference_number?.toLowerCase() === receipt.toLowerCase())) fail(409, 'That office receipt number is already recorded.');
-            await pool.query(`UPDATE payments SET status = 'paid', payment_date = CURRENT_DATE,
+            if (!options.otcRequest) {
+                if (/^OTC-\d{8}-[A-F0-9]{8}$/i.test(receipt)) fail(400, 'Use the Over-the-Counter Payments section for MR99 OTC references.');
+                const records = await Payment.findAll();
+                if (records.some(p => p.payment_method === 'cash_office' && p.status === 'paid' && p.reference_number?.toLowerCase() === receipt.toLowerCase())) fail(409, 'That office receipt number is already recorded.');
+            }
+            const settled = await pool.query(`UPDATE payments SET status = 'paid', payment_date = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date,
                 payment_method = 'cash_office', reference_number = $1, received_by = $2, updated_at = CURRENT_TIMESTAMP
-                WHERE id = $3 RETURNING *`, [receipt, adminId, id]);
+                WHERE id = $3 AND status IN ('unpaid','overdue') RETURNING *`, [receipt, adminId, id]);
+            if (!settled.rowCount) fail(409, 'This invoice is no longer available for cash settlement.');
             return Payment.findById(id);
         });
     }

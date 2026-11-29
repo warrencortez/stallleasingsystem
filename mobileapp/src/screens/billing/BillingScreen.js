@@ -9,6 +9,7 @@ import {
     Modal,
     ActivityIndicator,
     Alert,
+    Image,
     ScrollView
 } from 'react-native';
 
@@ -17,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../config/api';
 import { theme } from '../../styles/theme';
+import OtcReferenceModal, { billingDate, peso } from './OtcReferenceModal';
 
 const PAYMENT_CHANNELS = [
     { id: 'gcash', label: 'GCash (E-Wallet)', icon: 'phone-portrait-outline', color: '#007DFE' },
@@ -41,6 +43,10 @@ const BillingScreen = ({ navigation, route } = {}) => {
     const [selectedPayment, setSelectedPayment] = useState(null);
     const [showPayModal, setShowPayModal] = useState(false);
     const [processingPayment, setProcessingPayment] = useState(false);
+    const [otcRequest, setOtcRequest] = useState(null);
+    const [creatingOtc, setCreatingOtc] = useState(false);
+    const requestingOtc = useRef(false);
+    const startingOnline = useRef(false);
 
     // Digital Receipt Modal
     const [selectedReceipt, setSelectedReceipt] = useState(null);
@@ -50,6 +56,58 @@ const BillingScreen = ({ navigation, route } = {}) => {
     const [checkingReturn, setCheckingReturn] = useState(false);
     const verifyingReturns = useRef(new Set());
     const receiptReturns = useRef(new Set());
+
+    async function generateOtc() {
+        if (!selectedPayment || requestingOtc.current || startingOnline.current) return;
+        requestingOtc.current = true;
+        setCreatingOtc(true);
+        try {
+            const { data } = await api.post(`/payments/${selectedPayment.id}/otc-request`);
+            setShowPayModal(false);
+            setOtcRequest(data.data);
+        } catch (error) {
+            Alert.alert('Cash Payment', error.response?.data?.message || 'Unable to load the payment reference. Check your connection and try again.');
+            loadBilling();
+        } finally {
+            requestingOtc.current = false;
+            setCreatingOtc(false);
+        }
+    }
+
+    async function viewOtcReceipt(request) {
+        const { data } = await api.get(`/payments/${request.payment_id}`);
+        if (data.data?.status !== 'paid') throw new Error('Settlement is still loading');
+        setOtcRequest(null);
+        setSelectedReceipt({ ...data.data, otc: request });
+        setShowReceiptModal(true);
+        loadBilling();
+    }
+
+    async function openHistoryReceipt(payment) {
+        let otc;
+        if (payment.payment_method === 'cash_office' && payment.reference_number?.startsWith('OTC-')) {
+            try {
+                const { data } = await api.get(`/payments/${payment.id}/otc-request`);
+                if (data.data?.status === 'completed') otc = data.data;
+            } catch {
+                // The already loaded paid invoice can still be used to view the receipt.
+            }
+        }
+        setSelectedReceipt({ ...payment, otc });
+        setShowReceiptModal(true);
+    }
+
+    useEffect(() => {
+        const id = route?.params?.cashReceiptId;
+        if (!id) return;
+        navigation?.setParams({ cashReceiptId: undefined });
+        setActiveTab('history');
+        api.get(`/payments/${encodeURIComponent(id)}`).then(({ data }) => {
+            if (data.data?.status !== 'paid' || data.data.payment_method !== 'cash_office') throw new Error('Receipt unavailable');
+            openHistoryReceipt(data.data);
+        }).catch(() => Alert.alert('Receipt Unavailable', 'Open the Receipts tab to try again.'));
+        loadBilling();
+    }, [route?.params?.cashReceiptId]);
 
     useEffect(() => {
         loadBilling(true);
@@ -148,7 +206,8 @@ const BillingScreen = ({ navigation, route } = {}) => {
 
     // Pay with PayMongo Gateway and handle app return
 const handlePaymongoGatewayCheckout = async () => {
-    if (!selectedPayment || !onlineStatus.ready) return;
+    if (!selectedPayment || !onlineStatus.ready || startingOnline.current || requestingOtc.current) return;
+    startingOnline.current = true;
 
     try {
         setProcessingPayment(true);
@@ -221,6 +280,7 @@ const handlePaymongoGatewayCheckout = async () => {
         await loadBilling(false);
 
     } finally {
+        startingOnline.current = false;
         setProcessingPayment(false);
     }
 };
@@ -292,8 +352,7 @@ const handlePaymongoGatewayCheckout = async () => {
                     <TouchableOpacity
                         style={styles.receiptBtn}
                         onPress={() => {
-                            setSelectedReceipt(item);
-                            setShowReceiptModal(true);
+                            openHistoryReceipt(item);
                         }}
                     >
                         <Ionicons name="receipt-outline" size={14} color={theme.colors.primary} />
@@ -422,11 +481,12 @@ const handlePaymongoGatewayCheckout = async () => {
                 visible={showPayModal}
                 transparent
                 animationType="slide"
-                onRequestClose={() => setShowPayModal(false)}
+                onRequestClose={() => { if (!creatingOtc && !processingPayment) setShowPayModal(false); }}
             >
                 <View style={styles.modalOverlay}>
                     <View style={styles.payBottomSheet}>
                         <View style={styles.sheetHandle} />
+                        <ScrollView keyboardShouldPersistTaps="handled">
 
                         <View style={styles.payModalHeader}>
                             <Text style={styles.payModalTitle}>Pay Rent</Text>
@@ -435,23 +495,37 @@ const handlePaymongoGatewayCheckout = async () => {
                             </Text>
                         </View>
 
-                        {!onlineStatus.ready && <Text style={styles.payModalSub}>{onlineStatus.message || 'Checking online payment availability...'}</Text>}
-                        {onlineStatus.testMode && <Text style={styles.payModalSub}>Test payments only. No real money will be collected.</Text>}
-                        {onlineStatus.ready && <Text style={styles.payModalSub}>Pay using QR Ph on the secure PayMongo checkout page. Scan the QR with a participating bank or wallet app. Your payment is confirmed automatically; no receipt upload or bank reference is needed.</Text>}
-                        <View style={styles.payActionsRow}>
-                            <TouchableOpacity style={[styles.confirmPayBtn, !onlineStatus.ready && { opacity: 0.45 }]} onPress={handlePaymongoGatewayCheckout} disabled={processingPayment || !onlineStatus.ready}>
-                                {processingPayment ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmPayBtnText}>Pay with QR Ph</Text>}
-                            </TouchableOpacity>
+                        <Text style={styles.payModalSub}>Billing period {billingDate(selectedPayment?.billing_period)} · Due {billingDate(selectedPayment?.due_date)}</Text>
+                        <Text style={styles.payModalSub}>Rental {peso(selectedPayment?.amount)} · Late fee {peso(selectedPayment?.late_fee)}</Text>
+                        <View style={styles.methodCard}>
+                            <Text style={styles.methodTitle}><Ionicons name="qr-code-outline" size={18} /> Online Payment</Text>
+                            <Text style={styles.payModalSub}>Pay securely using GCash, Maya, or supported QR Ph apps. Powered by PayMongo.</Text>
+                            {!onlineStatus.ready && <Text style={styles.payModalSub}>{onlineStatus.message || 'Checking online payment availability...'}</Text>}
+                            {onlineStatus.testMode && <Text style={styles.payModalSub}>Test payments only. No real money will be collected.</Text>}
+                            <View style={styles.payActionsRow}>
+                                <TouchableOpacity style={[styles.confirmPayBtn, !onlineStatus.ready && { opacity: 0.45 }]} onPress={handlePaymongoGatewayCheckout} disabled={processingPayment || creatingOtc || !onlineStatus.ready}>
+                                    {processingPayment ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmPayBtnText}>Proceed to Online Payment</Text>}
+                                </TouchableOpacity>
+                            </View>
                         </View>
-                        <Text style={styles.payModalSub}>Prefer to pay in person? Visit the HOA office with this bill. The administrator will record your cash payment and issue a receipt.</Text>
+                        <View style={styles.methodCard}>
+                            <Text style={styles.methodTitle}><Ionicons name="cash-outline" size={18} /> Over-the-Counter</Text>
+                            <Text style={styles.payModalSub}>Cash Payment · Pay your rental in cash at the MR99 management office. Your invoice stays unpaid until the office confirms receipt of the cash.</Text>
+                            <View style={styles.payActionsRow}>
+                                <TouchableOpacity style={styles.confirmPayBtn} onPress={generateOtc} disabled={creatingOtc || processingPayment}>
+                                    {creatingOtc ? <ActivityIndicator color="#fff" /> : <Text style={styles.confirmPayBtnText}>Generate Payment Reference</Text>}
+                                </TouchableOpacity>
+                            </View>
+                        </View>
 
                         <TouchableOpacity
                             style={styles.cancelPayBtn}
                             onPress={() => setShowPayModal(false)}
-                            disabled={processingPayment}
+                            disabled={processingPayment || creatingOtc}
                         >
                             <Text style={styles.cancelPayBtnText}>Cancel</Text>
                         </TouchableOpacity>
+                        </ScrollView>
                     </View>
                 </View>
             </Modal>
@@ -459,6 +533,7 @@ const handlePaymongoGatewayCheckout = async () => {
             {/* ========================================================= */}
             {/* DIGITAL RECEIPT MODAL */}
             {/* ========================================================= */}
+            {otcRequest && <OtcReferenceModal initial={otcRequest} onClose={() => { setOtcRequest(null); loadBilling(); }} onReceipt={viewOtcReceipt} />}
             <Modal
                 visible={showReceiptModal}
                 transparent
@@ -468,8 +543,9 @@ const handlePaymongoGatewayCheckout = async () => {
                 <View style={styles.modalOverlay}>
                     <View style={styles.bottomSheet}>
                         <View style={styles.sheetHandle} />
-
+                        <ScrollView>
                         <View style={styles.receiptHeader}>
+                            {selectedReceipt?.payment_method === 'cash_office' && <Image source={require('../../../assets/mr99-logo.png')} style={styles.receiptLogo} resizeMode="contain" accessibilityLabel="MR99" />}
                             <View style={styles.receiptSuccessIcon}>
                                 <Ionicons name="checkmark-circle" size={36} color="#059669" />
                             </View>
@@ -493,17 +569,26 @@ const handlePaymongoGatewayCheckout = async () => {
                             <View style={styles.receiptRow}>
                                 <Text style={styles.receiptLabel}>Payment Mode:</Text>
                                 <Text style={styles.receiptVal}>
-                                    {PAYMENT_CHANNELS.find((c) => c.id === selectedReceipt?.payment_method)?.label || selectedReceipt?.payment_method?.replace('_', ' ').toUpperCase() || 'Digital Settle'}
+                                    {selectedReceipt?.payment_method === 'cash_office' ? 'Over-the-Counter / Cash' : PAYMENT_CHANNELS.find((c) => c.id === selectedReceipt?.payment_method)?.label || selectedReceipt?.payment_method?.replace('_', ' ').toUpperCase() || 'Digital Settle'}
                                 </Text>
                             </View>
                             <View style={styles.receiptRow}>
                                 <Text style={styles.receiptLabel}>Settlement Date:</Text>
-                                <Text style={styles.receiptVal}>{selectedReceipt?.payment_date ? new Date(selectedReceipt.payment_date).toLocaleDateString() : 'Not recorded'}</Text>
+                                <Text style={styles.receiptVal}>{selectedReceipt?.otc?.confirmed_at ? new Date(selectedReceipt.otc.confirmed_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }) : billingDate(selectedReceipt?.payment_date)}</Text>
                             </View>
                             <View style={styles.receiptRow}>
                                 <Text style={styles.receiptLabel}>Payment Status:</Text>
                                 <Text style={styles.receiptVal}>PAID</Text>
                             </View>
+                            {selectedReceipt?.payment_method === 'cash_office' && [
+                                ['Receipt number', selectedReceipt.reference_number],
+                                ['Billing period', billingDate(selectedReceipt.billing_period)],
+                                ['Rental amount', peso(selectedReceipt.amount)],
+                                ['Late fee', peso(selectedReceipt.late_fee)],
+                                ['Received by', selectedReceipt.otc?.confirmed_by_name]
+                            ].filter(([, value]) => value).map(([label, value]) => <View key={label} style={styles.receiptRow}>
+                                <Text style={styles.receiptLabel}>{label}</Text><Text style={styles.receiptVal}>{value}</Text>
+                            </View>)}
                             <View style={[styles.receiptRow, styles.receiptTotalRow]}>
                                 <Text style={styles.receiptTotalLabel}>Amount Paid:</Text>
                                 <Text style={styles.receiptTotalVal}>₱{(Number(selectedReceipt?.amount || 0) + Number(selectedReceipt?.late_fee || 0)).toLocaleString()}</Text>
@@ -516,6 +601,7 @@ const handlePaymongoGatewayCheckout = async () => {
                         >
                             <Text style={styles.closeReceiptBtnText}>Close Receipt</Text>
                         </TouchableOpacity>
+                        </ScrollView>
                     </View>
                 </View>
             </Modal>
@@ -524,6 +610,9 @@ const handlePaymongoGatewayCheckout = async () => {
 };
 
 const styles = StyleSheet.create({
+    methodCard: { backgroundColor: '#F7F4FF', borderWidth: 1, borderColor: '#E8E1FA', borderRadius: 14, padding: 12, marginTop: 10 },
+    methodTitle: { fontSize: 16, fontWeight: '800', color: theme.colors.primary, marginBottom: 4 },
+    receiptLogo: { width: 56, height: 56, marginBottom: 6 },
     container: {
         flex: 1,
         backgroundColor: theme.colors.background
@@ -827,6 +916,7 @@ const styles = StyleSheet.create({
         justifyContent: 'flex-end'
     },
     payBottomSheet: {
+        maxHeight: '92%',
         backgroundColor: '#fff',
         borderTopLeftRadius: 24,
         borderTopRightRadius: 24,
@@ -834,6 +924,7 @@ const styles = StyleSheet.create({
         paddingBottom: 36
     },
     bottomSheet: {
+        maxHeight: '92%',
         backgroundColor: '#fff',
         borderTopLeftRadius: 24,
         borderTopRightRadius: 24,
@@ -997,9 +1088,13 @@ const styles = StyleSheet.create({
     },
     receiptLabel: {
         fontSize: 12,
+        flexShrink: 0,
+        marginRight: 10,
         color: theme.colors.textMuted
     },
     receiptVal: {
+        flexShrink: 1,
+        textAlign: 'right',
         fontSize: 13,
         fontWeight: '600',
         color: theme.colors.text

@@ -1,11 +1,12 @@
 import axios from 'axios';
 import toast from 'react-hot-toast';
 
-export const apiBaseURL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5000/api/v1' : '');
+const desktop = import.meta.env.VITE_DESKTOP_MODE === 'true' && window.location.protocol === 'mr99:' && window.location.host === 'app';
+export const apiBaseURL = desktop ? '/api/v1' : import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5000/api/v1' : '');
 export function attachmentURL(value) {
     if (!value) return '';
     if (/^https:\/\//i.test(value)) return value;
-    if (value.startsWith('/uploads/') && apiBaseURL) return new URL(value, apiBaseURL).href;
+    if (value.startsWith('/uploads/') && apiBaseURL) return new URL(value, desktop ? window.location.href : apiBaseURL).href;
     return '';
 }
 const api = axios.create({
@@ -21,7 +22,7 @@ const api = axios.create({
 // ==========================================================
 api.interceptors.request.use(
     (config) => {
-        if (!apiBaseURL || (!import.meta.env.DEV && !apiBaseURL.startsWith('https://'))) throw new Error('The secure API address is not configured.');
+        if (!apiBaseURL || (!desktop && !import.meta.env.DEV && !apiBaseURL.startsWith('https://'))) throw new Error('The secure API address is not configured.');
         const token = localStorage.getItem('token');
         if (token) {
             config.headers.Authorization = `Bearer ${token}`;
@@ -82,8 +83,8 @@ api.interceptors.response.use(
             'color: #94a3b8; font-style: italic;'
         );
         console.error('Error Message:', serverMessage);
-        if (errorDetails) console.error('Diagnostic Details:', errorDetails);
-        if (error.response?.data) console.log('Server Response Body:', error.response.data);
+        if (!desktop && errorDetails) console.error('Diagnostic Details:', errorDetails);
+        if (!desktop && error.response?.data) console.log('Server Response Body:', error.response.data);
         console.groupEnd();
 
         if (!error.response) {
